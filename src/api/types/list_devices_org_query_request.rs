@@ -3,7 +3,10 @@ pub use crate::prelude::*;
 /// Query parameters for ListDevicesOrg
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct ListDevicesOrgQueryRequest {
-    /// Export format for file downloads. When specified, returns data as a file instead of JSON.
+    /// Export format for file downloads. When specified, returns data as a
+    /// file instead of JSON. An export includes every matching record and
+    /// ignores `fromRecord`. If more than 30,000 records match, or you send
+    /// a `limitRecord` above 30,000, the request returns `400`.
     #[serde(rename = "exportFormat")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub export_format: Option<ExportFormat>,
@@ -11,7 +14,9 @@ pub struct ListDevicesOrgQueryRequest {
     #[serde(rename = "fromRecord")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub from_record: Option<i64>,
-    /// Max number of records to return for the query. Use `0` or negative value to return all records.
+    /// Max number of records to return for the query. Defaults to 20. Use
+    /// `0` or a negative value to return all matching records. A value that
+    /// isn't an integer returns `400`.
     #[serde(rename = "limitRecord")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit_record: Option<i64>,
@@ -53,11 +58,15 @@ pub struct ListDevicesOrgQueryRequest {
     ///
     /// - `registrationCode` (eq, ne, ct, nct)
     ///
-    /// - `status` (eq, ne, in, nin)
+    /// - `status` (eq, ne, in, nin). Accepts the `deviceStatus` values: `0` (Inactive), `1` (Active), `2` (Pending), `3` (Superseded), `4` (Unregistering), or `5` (Unregistered). You can also send the status name, such as `status=Active`, in any letter case. Use `status=1` to return active devices, which are registered and eligible to process transactions. Active devices can be `online`, `busy`, or `offline`, so check each record's `operationalStatus` for `online` before you send a transaction.
     ///
-    /// - `deviceType` (eq, ne, in, nin)
+    /// - `deviceType` (eq, ne, in, nin). Accepts `0` (`None`), `1` (`SemiIntegrated`), `2` (`Standalone`), or `3` (`Softpos`). You can also send the type name, such as `deviceType=Standalone`.
     ///
-    /// - `deviceOs` (eq, ne, in, nin)
+    /// - `deviceOs` (eq, ne, in, nin). Accepts `0` (None), `1` (iOS), or `2` (Android).
+    ///
+    /// - `appVersion` (eq, ne, ct, nct)
+    ///
+    /// - `osVersion` (eq, ne, ct, nct)
     ///
     /// - `activationAttempts` (eq, ne, gt, ge, lt, le)
     ///
@@ -115,7 +124,11 @@ pub struct ListDevicesOrgQueryRequest {
     /// - `nin` => not inside array
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parameters: Option<HashMap<String, Option<String>>>,
-    /// The field name to use for sorting results. Use `desc(field_name)` to sort descending by `field_name`, and use `asc(field_name)` to sort ascending by `field_name`.
+    /// The field name to use for sorting results. Use `desc(field_name)` to
+    /// sort descending by `field_name`, and use `asc(field_name)` to sort
+    /// ascending by `field_name`. Use a filter field name, such as
+    /// `createdDate`, not a response field name, such as `createdAt`. The
+    /// query ignores a field name it doesn't recognize.
     #[serde(rename = "sortBy")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sort_by: Option<String>,

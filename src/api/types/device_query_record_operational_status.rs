@@ -3,14 +3,16 @@ pub use crate::prelude::*;
 /// Shows whether the device can accept a transaction now. The value
 /// reflects the device's state when you send the query.
 ///
-/// - `online`: The device is active and isn't running a command. It can
-/// accept a transaction.
+/// - `online`: The device is active, connected, and reachable. It isn't
+/// running a command and can accept a transaction.
 /// - `busy`: The device is running a command that's pending, dispatched,
 /// or processing, and the command hasn't expired. A new transaction sent
 /// to the device fails with error `E7069` (Device busy). Wait for the
 /// command to finish or expire, then query the device again.
-/// - `offline`: The device isn't active, so it can't accept transactions.
-/// Its lifecycle status (`deviceStatus`) isn't active.
+/// - `offline`: The device isn't reachable, so it can't accept
+/// transactions. Either the device isn't active, or it's active
+/// (`deviceStatus` of `1`) but disconnected or sleeping and has stopped
+/// communicating with Payabli.
 ///
 /// Check this field before you send a transaction to a device.
 #[non_exhaustive]

@@ -31,20 +31,20 @@ pub enum ApiError {
         response_data: Option<PayabliErrorBodyResponseData>,
     },
     #[error("PaymentRequiredError: {message}")]
-    PaymentRequiredError {
-        message: String,
-        code: Option<V2ResponseCode>,
-        reason: Option<V2ResponseReason>,
-        explanation: Option<V2ResponseExplanation>,
-        action: Option<V2ResponseAction>,
-        data: Option<V2TransactionDetails>,
-        token: Option<String>,
-    },
+    PaymentRequiredError { message: String },
     #[error("ForbiddenError: Access forbidden - {message}")]
     ForbiddenError {
         message: String,
         resource: Option<String>,
         required_permission: Option<String>,
+    },
+    #[error("TooManyRequestsError: Rate limit exceeded - {message}")]
+    TooManyRequestsError {
+        message: String,
+        is_success: Option<bool>,
+        response_code: Option<i64>,
+        response_text: Option<String>,
+        response_data: Option<PayabliErrorBodyResponseData>,
     },
     #[error("NotFoundError: Resource not found - {message}")]
     NotFoundError {
@@ -62,14 +62,6 @@ pub enum ApiError {
         message: String,
         field: Option<String>,
         validation_error: Option<String>,
-    },
-    #[error("TooManyRequestsError: Rate limit exceeded - {message}")]
-    TooManyRequestsError {
-        message: String,
-        is_success: Option<bool>,
-        response_code: Option<i64>,
-        response_text: Option<String>,
-        response_data: Option<PayabliErrorBodyResponseData>,
     },
     #[error("HTTP error {status}: {message}")]
     Http { status: u16, message: String },
@@ -220,35 +212,11 @@ impl ApiError {
                                 .and_then(|v| v.as_str())
                                 .unwrap_or("Unknown error")
                                 .to_string(),
-                            code: parsed.get("code").and_then(|v| {
-                                serde_json::from_value::<V2ResponseCode>(v.clone()).ok()
-                            }),
-                            reason: parsed.get("reason").and_then(|v| {
-                                serde_json::from_value::<V2ResponseReason>(v.clone()).ok()
-                            }),
-                            explanation: parsed.get("explanation").and_then(|v| {
-                                serde_json::from_value::<V2ResponseExplanation>(v.clone()).ok()
-                            }),
-                            action: parsed.get("action").and_then(|v| {
-                                serde_json::from_value::<V2ResponseAction>(v.clone()).ok()
-                            }),
-                            data: parsed.get("data").and_then(|v| {
-                                serde_json::from_value::<V2TransactionDetails>(v.clone()).ok()
-                            }),
-                            token: parsed
-                                .get("token")
-                                .and_then(|v| v.as_str().map(|s| s.to_string())),
                         };
                     }
                 }
                 return Self::PaymentRequiredError {
                     message: body.unwrap_or("Unknown error").to_string(),
-                    code: None,
-                    reason: None,
-                    explanation: None,
-                    action: None,
-                    data: None,
-                    token: None,
                 };
             }
             403 => {
@@ -274,6 +242,40 @@ impl ApiError {
                     message: body.unwrap_or("Unknown error").to_string(),
                     resource: None,
                     required_permission: None,
+                };
+            }
+            429 => {
+                // Parse error body for TooManyRequestsError;
+                if let Some(body_str) = body {
+                    if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(body_str) {
+                        return Self::TooManyRequestsError {
+                            message: parsed
+                                .get("message")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("Unknown error")
+                                .to_string(),
+                            is_success: parsed
+                                .get("isSuccess")
+                                .and_then(|v| serde_json::from_value::<bool>(v.clone()).ok()),
+                            response_code: parsed
+                                .get("responseCode")
+                                .and_then(|v| serde_json::from_value::<i64>(v.clone()).ok()),
+                            response_text: parsed
+                                .get("responseText")
+                                .and_then(|v| v.as_str().map(|s| s.to_string())),
+                            response_data: parsed.get("responseData").and_then(|v| {
+                                serde_json::from_value::<PayabliErrorBodyResponseData>(v.clone())
+                                    .ok()
+                            }),
+                        };
+                    }
+                }
+                return Self::TooManyRequestsError {
+                    message: body.unwrap_or("Unknown error").to_string(),
+                    is_success: None,
+                    response_code: None,
+                    response_text: None,
+                    response_data: None,
                 };
             }
             404 => {
@@ -345,40 +347,6 @@ impl ApiError {
                     message: body.unwrap_or("Unknown error").to_string(),
                     field: None,
                     validation_error: None,
-                };
-            }
-            429 => {
-                // Parse error body for TooManyRequestsError;
-                if let Some(body_str) = body {
-                    if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(body_str) {
-                        return Self::TooManyRequestsError {
-                            message: parsed
-                                .get("message")
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("Unknown error")
-                                .to_string(),
-                            is_success: parsed
-                                .get("isSuccess")
-                                .and_then(|v| serde_json::from_value::<bool>(v.clone()).ok()),
-                            response_code: parsed
-                                .get("responseCode")
-                                .and_then(|v| serde_json::from_value::<i64>(v.clone()).ok()),
-                            response_text: parsed
-                                .get("responseText")
-                                .and_then(|v| v.as_str().map(|s| s.to_string())),
-                            response_data: parsed.get("responseData").and_then(|v| {
-                                serde_json::from_value::<PayabliErrorBodyResponseData>(v.clone())
-                                    .ok()
-                            }),
-                        };
-                    }
-                }
-                return Self::TooManyRequestsError {
-                    message: body.unwrap_or("Unknown error").to_string(),
-                    is_success: None,
-                    response_code: None,
-                    response_text: None,
-                    response_data: None,
                 };
             }
             _ => Self::Http {

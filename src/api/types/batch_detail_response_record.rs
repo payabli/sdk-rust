@@ -77,9 +77,10 @@ pub struct BatchDetailResponseRecord {
     #[serde(rename = "BatchStatus")]
     #[serde(default)]
     pub batch_status: i64,
+    /// The date the transaction's funds were deposited. For a payment that was held and then released, this is the deposit date of the batch it's funded in, not its original batch. The payment's `BatchNumber` doesn't change. While a payment is held, `DepositDate` is `null`. See [Held and released payments](/guides/pay-in-batches-funding-overview#held-and-released-payments).
     #[serde(rename = "DepositDate")]
-    #[serde(default)]
-    pub deposit_date: DepositDate,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deposit_date: Option<DepositDate>,
     #[serde(rename = "ExpectedDepositDate")]
     #[serde(default)]
     pub expected_deposit_date: ExpectedDepositDate,
@@ -535,7 +536,6 @@ impl BatchDetailResponseRecordBuilder {
     /// - [`settlement_date`](BatchDetailResponseRecordBuilder::settlement_date)
     /// - [`payment_settlement_status`](BatchDetailResponseRecordBuilder::payment_settlement_status)
     /// - [`batch_status`](BatchDetailResponseRecordBuilder::batch_status)
-    /// - [`deposit_date`](BatchDetailResponseRecordBuilder::deposit_date)
     /// - [`expected_deposit_date`](BatchDetailResponseRecordBuilder::expected_deposit_date)
     /// - [`masked_account`](BatchDetailResponseRecordBuilder::masked_account)
     /// - [`created_at`](BatchDetailResponseRecordBuilder::created_at)
@@ -623,9 +623,7 @@ impl BatchDetailResponseRecordBuilder {
             batch_status: self
                 .batch_status
                 .ok_or_else(|| BuildError::missing_field("batch_status"))?,
-            deposit_date: self
-                .deposit_date
-                .ok_or_else(|| BuildError::missing_field("deposit_date"))?,
+            deposit_date: self.deposit_date,
             expected_deposit_date: self
                 .expected_deposit_date
                 .ok_or_else(|| BuildError::missing_field("expected_deposit_date"))?,

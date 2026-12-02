@@ -40,7 +40,7 @@ impl QueryClient {
     /// **Accepted field names:**
     ///
     /// - `settlementDate` (gt, ge, lt, le, eq, ne)
-    /// - `depositDate` (gt, ge, lt, le, eq, ne)
+    /// - `depositDate` (gt, ge, lt, le, eq, ne): the date the funds were deposited. A released payment matches the deposit date of the batch it's funded in, not its original batch. See [Held and released payments](/guides/pay-in-batches-funding-overview#held-and-released-payments).
     /// - `transId`  (ne, eq, ct, nct)
     /// - `gatewayTransId`  (ne, eq, ct, nct)
     /// - `method`   (in, nin, eq, ne)
@@ -190,7 +190,7 @@ impl QueryClient {
     /// **Accepted field names:**
     ///
     /// - `settlementDate` (gt, ge, lt, le, eq, ne)
-    /// - `depositDate` (gt, ge, lt, le, eq, ne)
+    /// - `depositDate` (gt, ge, lt, le, eq, ne): the date the funds were deposited. A released payment matches the deposit date of the batch it's funded in, not its original batch. See [Held and released payments](/guides/pay-in-batches-funding-overview#held-and-released-payments).
     /// - `transId`  (ne, eq, ct, nct)
     /// - `gatewayTransId`  (ne, eq, ct, nct)
     /// - `method`   (in, nin, eq, ne)
@@ -1360,14 +1360,19 @@ impl QueryClient {
             .await
     }
 
-    /// Returns a list of cloud and AXIUM devices for a single paypoint. Use filters to limit results. Include the `exportFormat` query parameter to return the results as a file instead of a JSON response.
+    /// Returns a list of cloud and AXIUM devices for a single paypoint. Use filters to limit results. Include the `exportFormat` query parameter to return the results as a file instead of a JSON response. This endpoint requires the `pos_read` permission.
     ///
     /// # Arguments
     ///
     /// * `entry` - The entity's entrypoint identifier. [Learn more](/developers/api-reference/api-overview#entrypoint-vs-entry)
-    /// * `export_format` - Export format for file downloads. When specified, returns data as a file instead of JSON.
+    /// * `export_format` - Export format for file downloads. When specified, returns data as a
+    /// file instead of JSON. An export includes every matching record and
+    /// ignores `fromRecord`. If more than 30,000 records match, or you send
+    /// a `limitRecord` above 30,000, the request returns `400`.
     /// * `from_record` - The number of records to skip before starting to collect the result set.
-    /// * `limit_record` - Max number of records to return for the query. Use `0` or negative value to return all records.
+    /// * `limit_record` - Max number of records to return for the query. Defaults to 20. Use
+    /// `0` or a negative value to return all matching records. A value that
+    /// isn't an integer returns `400`.
     /// * `parameters` - Collection of field names, conditions, and values used to filter
     /// the query.
     ///
@@ -1406,11 +1411,15 @@ impl QueryClient {
     ///
     /// - `registrationCode` (eq, ne, ct, nct)
     ///
-    /// - `status` (eq, ne, in, nin)
+    /// - `status` (eq, ne, in, nin). Accepts the `deviceStatus` values: `0` (Inactive), `1` (Active), `2` (Pending), `3` (Superseded), `4` (Unregistering), or `5` (Unregistered). You can also send the status name, such as `status=Active`, in any letter case. Use `status=1` to return active devices, which are registered and eligible to process transactions. Active devices can be `online`, `busy`, or `offline`, so check each record's `operationalStatus` for `online` before you send a transaction.
     ///
-    /// - `deviceType` (eq, ne, in, nin)
+    /// - `deviceType` (eq, ne, in, nin). Accepts `0` (`None`), `1` (`SemiIntegrated`), `2` (`Standalone`), or `3` (`Softpos`). You can also send the type name, such as `deviceType=Standalone`.
     ///
-    /// - `deviceOs` (eq, ne, in, nin)
+    /// - `deviceOs` (eq, ne, in, nin). Accepts `0` (None), `1` (iOS), or `2` (Android).
+    ///
+    /// - `appVersion` (eq, ne, ct, nct)
+    ///
+    /// - `osVersion` (eq, ne, ct, nct)
     ///
     /// - `activationAttempts` (eq, ne, gt, ge, lt, le)
     ///
@@ -1466,7 +1475,11 @@ impl QueryClient {
     /// - `in` => inside array
     ///
     /// - `nin` => not inside array
-    /// * `sort_by` - The field name to use for sorting results. Use `desc(field_name)` to sort descending by `field_name`, and use `asc(field_name)` to sort ascending by `field_name`.
+    /// * `sort_by` - The field name to use for sorting results. Use `desc(field_name)` to
+    /// sort descending by `field_name`, and use `asc(field_name)` to sort
+    /// ascending by `field_name`. Use a filter field name, such as
+    /// `createdDate`, not a response field name, such as `createdAt`. The
+    /// query ignores a field name it doesn't recognize.
     /// * `options` - Additional request options such as headers, timeout, etc.
     ///
     /// # Returns
@@ -1491,7 +1504,7 @@ impl QueryClient {
     ///             &ListDevicesQueryRequest {
     ///                 from_record: Some(0),
     ///                 limit_record: Some(20),
-    ///                 sort_by: Some("desc(createdAt)".to_string()),
+    ///                 sort_by: Some("desc(createdDate)".to_string()),
     ///                 ..Default::default()
     ///             },
     ///             None,
@@ -1536,14 +1549,19 @@ impl QueryClient {
             .await
     }
 
-    /// Returns a list of cloud and AXIUM devices for a single organization. Use filters to limit results. Include the `exportFormat` query parameter to return the results as a file instead of a JSON response.
+    /// Returns a list of cloud and AXIUM devices for a single organization. Use filters to limit results. Include the `exportFormat` query parameter to return the results as a file instead of a JSON response. This endpoint requires the `pos_read` permission.
     ///
     /// # Arguments
     ///
     /// * `org_id` - The numeric identifier for organization, assigned by Payabli.
-    /// * `export_format` - Export format for file downloads. When specified, returns data as a file instead of JSON.
+    /// * `export_format` - Export format for file downloads. When specified, returns data as a
+    /// file instead of JSON. An export includes every matching record and
+    /// ignores `fromRecord`. If more than 30,000 records match, or you send
+    /// a `limitRecord` above 30,000, the request returns `400`.
     /// * `from_record` - The number of records to skip before starting to collect the result set.
-    /// * `limit_record` - Max number of records to return for the query. Use `0` or negative value to return all records.
+    /// * `limit_record` - Max number of records to return for the query. Defaults to 20. Use
+    /// `0` or a negative value to return all matching records. A value that
+    /// isn't an integer returns `400`.
     /// * `parameters` - Collection of field names, conditions, and values used to filter
     /// the query.
     ///
@@ -1582,11 +1600,15 @@ impl QueryClient {
     ///
     /// - `registrationCode` (eq, ne, ct, nct)
     ///
-    /// - `status` (eq, ne, in, nin)
+    /// - `status` (eq, ne, in, nin). Accepts the `deviceStatus` values: `0` (Inactive), `1` (Active), `2` (Pending), `3` (Superseded), `4` (Unregistering), or `5` (Unregistered). You can also send the status name, such as `status=Active`, in any letter case. Use `status=1` to return active devices, which are registered and eligible to process transactions. Active devices can be `online`, `busy`, or `offline`, so check each record's `operationalStatus` for `online` before you send a transaction.
     ///
-    /// - `deviceType` (eq, ne, in, nin)
+    /// - `deviceType` (eq, ne, in, nin). Accepts `0` (`None`), `1` (`SemiIntegrated`), `2` (`Standalone`), or `3` (`Softpos`). You can also send the type name, such as `deviceType=Standalone`.
     ///
-    /// - `deviceOs` (eq, ne, in, nin)
+    /// - `deviceOs` (eq, ne, in, nin). Accepts `0` (None), `1` (iOS), or `2` (Android).
+    ///
+    /// - `appVersion` (eq, ne, ct, nct)
+    ///
+    /// - `osVersion` (eq, ne, ct, nct)
     ///
     /// - `activationAttempts` (eq, ne, gt, ge, lt, le)
     ///
@@ -1642,7 +1664,11 @@ impl QueryClient {
     /// - `in` => inside array
     ///
     /// - `nin` => not inside array
-    /// * `sort_by` - The field name to use for sorting results. Use `desc(field_name)` to sort descending by `field_name`, and use `asc(field_name)` to sort ascending by `field_name`.
+    /// * `sort_by` - The field name to use for sorting results. Use `desc(field_name)` to
+    /// sort descending by `field_name`, and use `asc(field_name)` to sort
+    /// ascending by `field_name`. Use a filter field name, such as
+    /// `createdDate`, not a response field name, such as `createdAt`. The
+    /// query ignores a field name it doesn't recognize.
     /// * `options` - Additional request options such as headers, timeout, etc.
     ///
     /// # Returns
@@ -1667,7 +1693,7 @@ impl QueryClient {
     ///             &ListDevicesOrgQueryRequest {
     ///                 from_record: Some(0),
     ///                 limit_record: Some(20),
-    ///                 sort_by: Some("desc(createdAt)".to_string()),
+    ///                 sort_by: Some("desc(createdDate)".to_string()),
     ///                 ..Default::default()
     ///             },
     ///             None,
@@ -1699,6 +1725,294 @@ impl QueryClient {
             .execute_request(
                 Method::GET,
                 &format!("Query/devices/org/{}", org_id),
+                None,
+                QueryBuilder::new()
+                    .serialize("exportFormat", request.export_format.clone())
+                    .int("fromRecord", request.from_record.clone())
+                    .int("limitRecord", request.limit_record.clone())
+                    .serialize("parameters", request.parameters.clone())
+                    .string("sortBy", request.sort_by.clone())
+                    .build(),
+                options,
+            )
+            .await
+    }
+
+    /// Returns a list of device orders for a single paypoint. Use filters to limit results. Include the `exportFormat` query parameter to return the results as a file instead of a JSON response.
+    ///
+    /// This endpoint requires the `deviceorder_read` permission.
+    ///
+    /// # Arguments
+    ///
+    /// * `entry` - The entity's entrypoint identifier. [Learn more](/developers/api-reference/api-overview#entrypoint-vs-entry)
+    /// * `export_format` - Export format for file downloads. When specified, returns data as a file instead of JSON.
+    /// * `from_record` - The number of records to skip before starting to collect the result set.
+    /// * `limit_record` - Max number of records to return for the query. Use `0` or negative value to return all records.
+    /// * `parameters` - Collection of field names, conditions, and values used to filter
+    /// the query.
+    ///
+    /// <Info>
+    /// **You must remove `parameters=` from the request before you send it, otherwise Payabli will ignore the filters.**
+    ///
+    /// Because of a technical limitation, you can't make a request that includes filters from the API console on this page. The response won't be filtered. Instead, copy the request, remove `parameters=` and run the request in a different client, for example:
+    ///
+    /// --url https://api-sandbox.payabli.com/api/Query/deviceOrders/8cfec329267?parameters=status(in)=Paid|Dispatched&limitRecord=20
+    ///
+    /// should become:
+    ///
+    /// --url https://api-sandbox.payabli.com/api/Query/deviceOrders/8cfec329267?status(in)=Paid|Dispatched&limitRecord=20
+    /// </Info>
+    ///
+    /// See [Filters and Conditions
+    /// Reference](/developers/developer-guides/pay-ops-reporting-engine-overview#filters-and-conditions-reference)
+    /// for more information.
+    ///
+    /// **Accepted field names:**
+    ///
+    /// - `status` (eq, ne, ct, nct, in, nin)
+    ///
+    /// - `paymentStatus` (eq, ne, ct, nct, in, nin)
+    ///
+    /// - `orderNumber` (eq, ne, ct, nct, in, nin)
+    ///
+    /// - `organizationId` (eq, ne, gt, ge, lt, le, in, nin)
+    ///
+    /// - `paypointId` (eq, ne, gt, ge, lt, le, in, nin)
+    ///
+    /// - `organizationName` (eq, ne, ct, nct, in, nin)
+    ///
+    /// - `paypointName` (eq, ne, ct, nct, in, nin)
+    ///
+    /// - `entryName` (eq, ne, ct, nct, in, nin)
+    ///
+    /// - `trackingNumber` (eq, ne, ct, nct, in, nin)
+    ///
+    /// - `orderDate` (gt, ge, lt, le, eq, ne)
+    ///
+    /// - `deliveredAt` (gt, ge, lt, le, eq, ne)
+    ///
+    /// - `total` (eq, ne, gt, ge, lt, le, in, nin)
+    ///
+    /// **Accepted comparison operators:**
+    ///
+    /// - `eq` or empty => equal
+    ///
+    /// - `gt` => greater than
+    ///
+    /// - `ge` => greater or equal
+    ///
+    /// - `lt` => less than
+    ///
+    /// - `le` => less or equal
+    ///
+    /// - `ne` => not equal
+    ///
+    /// - `ct` => contains
+    ///
+    /// - `nct` => not contains
+    ///
+    /// - `in` => inside array
+    ///
+    /// - `nin` => not inside array
+    /// * `sort_by` - The field name to use for sorting results. Use `desc(field_name)` to sort descending by `field_name`, and use `asc(field_name)` to sort ascending by `field_name`. Defaults to `desc(orderDate)`, newest orders first.
+    /// * `options` - Additional request options such as headers, timeout, etc.
+    ///
+    /// # Returns
+    ///
+    /// JSON response from the API
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use payabli_api::prelude::*;
+    ///
+    /// #[tokio::main]
+    /// async fn main() {
+    ///     let config = ClientConfig {
+    ///         ..Default::default()
+    ///     };
+    ///     let client = ApiClient::new(config).expect("Failed to build client");
+    ///     client
+    ///         .query
+    ///         .list_device_orders(
+    ///             &Entry("8cfec329267".to_string()),
+    ///             &ListDeviceOrdersQueryRequest {
+    ///                 limit_record: Some(5),
+    ///                 ..Default::default()
+    ///             },
+    ///             None,
+    ///         )
+    ///         .await;
+    /// }
+    /// ```
+    pub async fn list_device_orders(
+        &self,
+        entry: &Entry,
+        request: &ListDeviceOrdersQueryRequest,
+        options: Option<RequestOptions>,
+    ) -> Result<QueryDeviceOrderResponse, ApiError> {
+        let endpoint_auth_headers = self
+            .http_client
+            .resolve_endpoint_auth_headers(
+                &options,
+                &[&["BearerAuth"] as &[&str], &["APIKeyAuth"] as &[&str]],
+            )
+            .await?;
+        let options = {
+            let mut o = options.unwrap_or_default();
+            for (header_key, header_value) in endpoint_auth_headers {
+                o.additional_headers.insert(header_key, header_value);
+            }
+            Some(o)
+        };
+        self.http_client
+            .execute_request(
+                Method::GET,
+                &format!("Query/deviceOrders/{}", entry.0),
+                None,
+                QueryBuilder::new()
+                    .serialize("exportFormat", request.export_format.clone())
+                    .int("fromRecord", request.from_record.clone())
+                    .int("limitRecord", request.limit_record.clone())
+                    .serialize("parameters", request.parameters.clone())
+                    .string("sortBy", request.sort_by.clone())
+                    .build(),
+                options,
+            )
+            .await
+    }
+
+    /// Returns a list of device orders for a single organization. Use filters to limit results. Include the `exportFormat` query parameter to return the results as a file instead of a JSON response.
+    ///
+    /// This endpoint requires the `deviceorder_read` permission.
+    ///
+    /// # Arguments
+    ///
+    /// * `org_id` - The numeric identifier for organization, assigned by Payabli.
+    /// * `export_format` - Export format for file downloads. When specified, returns data as a file instead of JSON.
+    /// * `from_record` - The number of records to skip before starting to collect the result set.
+    /// * `limit_record` - Max number of records to return for the query. Use `0` or negative value to return all records.
+    /// * `parameters` - Collection of field names, conditions, and values used to filter
+    /// the query.
+    ///
+    /// <Info>
+    /// **You must remove `parameters=` from the request before you send it, otherwise Payabli will ignore the filters.**
+    ///
+    /// Because of a technical limitation, you can't make a request that includes filters from the API console on this page. The response won't be filtered. Instead, copy the request, remove `parameters=` and run the request in a different client, for example:
+    ///
+    /// --url https://api-sandbox.payabli.com/api/Query/deviceOrders/org/900123?parameters=status(in)=Paid|Dispatched&limitRecord=20
+    ///
+    /// should become:
+    ///
+    /// --url https://api-sandbox.payabli.com/api/Query/deviceOrders/org/900123?status(in)=Paid|Dispatched&limitRecord=20
+    /// </Info>
+    ///
+    /// See [Filters and Conditions
+    /// Reference](/developers/developer-guides/pay-ops-reporting-engine-overview#filters-and-conditions-reference)
+    /// for more information.
+    ///
+    /// **Accepted field names:**
+    ///
+    /// - `status` (eq, ne, ct, nct, in, nin)
+    ///
+    /// - `paymentStatus` (eq, ne, ct, nct, in, nin)
+    ///
+    /// - `orderNumber` (eq, ne, ct, nct, in, nin)
+    ///
+    /// - `organizationId` (eq, ne, gt, ge, lt, le, in, nin)
+    ///
+    /// - `paypointId` (eq, ne, gt, ge, lt, le, in, nin)
+    ///
+    /// - `organizationName` (eq, ne, ct, nct, in, nin)
+    ///
+    /// - `paypointName` (eq, ne, ct, nct, in, nin)
+    ///
+    /// - `entryName` (eq, ne, ct, nct, in, nin)
+    ///
+    /// - `trackingNumber` (eq, ne, ct, nct, in, nin)
+    ///
+    /// - `orderDate` (gt, ge, lt, le, eq, ne)
+    ///
+    /// - `deliveredAt` (gt, ge, lt, le, eq, ne)
+    ///
+    /// - `total` (eq, ne, gt, ge, lt, le, in, nin)
+    ///
+    /// **Accepted comparison operators:**
+    ///
+    /// - `eq` or empty => equal
+    ///
+    /// - `gt` => greater than
+    ///
+    /// - `ge` => greater or equal
+    ///
+    /// - `lt` => less than
+    ///
+    /// - `le` => less or equal
+    ///
+    /// - `ne` => not equal
+    ///
+    /// - `ct` => contains
+    ///
+    /// - `nct` => not contains
+    ///
+    /// - `in` => inside array
+    ///
+    /// - `nin` => not inside array
+    /// * `sort_by` - The field name to use for sorting results. Use `desc(field_name)` to sort descending by `field_name`, and use `asc(field_name)` to sort ascending by `field_name`. Defaults to `desc(orderDate)`, newest orders first.
+    /// * `options` - Additional request options such as headers, timeout, etc.
+    ///
+    /// # Returns
+    ///
+    /// JSON response from the API
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use payabli_api::prelude::*;
+    ///
+    /// #[tokio::main]
+    /// async fn main() {
+    ///     let config = ClientConfig {
+    ///         ..Default::default()
+    ///     };
+    ///     let client = ApiClient::new(config).expect("Failed to build client");
+    ///     client
+    ///         .query
+    ///         .list_device_orders_org(
+    ///             900123,
+    ///             &ListDeviceOrdersOrgQueryRequest {
+    ///                 limit_record: Some(5),
+    ///                 ..Default::default()
+    ///             },
+    ///             None,
+    ///         )
+    ///         .await;
+    /// }
+    /// ```
+    pub async fn list_device_orders_org(
+        &self,
+        org_id: i64,
+        request: &ListDeviceOrdersOrgQueryRequest,
+        options: Option<RequestOptions>,
+    ) -> Result<QueryDeviceOrderResponse, ApiError> {
+        let endpoint_auth_headers = self
+            .http_client
+            .resolve_endpoint_auth_headers(
+                &options,
+                &[&["BearerAuth"] as &[&str], &["APIKeyAuth"] as &[&str]],
+            )
+            .await?;
+        let options = {
+            let mut o = options.unwrap_or_default();
+            for (header_key, header_value) in endpoint_auth_headers {
+                o.additional_headers.insert(header_key, header_value);
+            }
+            Some(o)
+        };
+        self.http_client
+            .execute_request(
+                Method::GET,
+                &format!("Query/deviceOrders/org/{}", org_id),
                 None,
                 QueryBuilder::new()
                     .serialize("exportFormat", request.export_format.clone())
@@ -2760,7 +3074,7 @@ impl QueryClient {
     /// **Accepted field names:**
     ///
     /// - `settlementDate` (gt, ge, lt, le, eq, ne)
-    /// - `depositDate` (gt, ge, lt, le, eq, ne)
+    /// - `depositDate` (gt, ge, lt, le, eq, ne): the date the funds were deposited. A released payment matches the deposit date of the batch it's funded in, not its original batch. See [Held and released payments](/guides/pay-in-batches-funding-overview#held-and-released-payments).
     /// - `transId`  (ne, eq, ct, nct)
     /// - `gatewayTransId`  (ne, eq, ct, nct)
     /// - `method`   (in, nin, eq, ne)
@@ -2911,7 +3225,7 @@ impl QueryClient {
     /// **Accepted field names:**
     ///
     /// - `settlementDate` (gt, ge, lt, le, eq, ne)
-    /// - `depositDate` (gt, ge, lt, le, eq, ne)
+    /// - `depositDate` (gt, ge, lt, le, eq, ne): the date the funds were deposited. A released payment matches the deposit date of the batch it's funded in, not its original batch. See [Held and released payments](/guides/pay-in-batches-funding-overview#held-and-released-payments).
     /// - `transId`  (ne, eq, ct, nct)
     /// - `gatewayTransId`  (ne, eq, ct, nct)
     /// - `method`   (in, nin, eq, ne)

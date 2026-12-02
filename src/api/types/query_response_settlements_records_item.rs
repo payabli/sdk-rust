@@ -20,6 +20,7 @@ pub struct QueryResponseSettlementsRecordsItem {
     #[serde(rename = "Customer")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub customer: Option<QueryTransactionPayorData>,
+    /// The date the transaction's funds were deposited. For a payment that was held and then released, this is the deposit date of the batch it's funded in, not its original batch. The payment's `BatchNumber` doesn't change. While a payment is held, `DepositDate` is `null`. See [Held and released payments](/guides/pay-in-batches-funding-overview#held-and-released-payments).
     #[serde(rename = "DepositDate")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub deposit_date: Option<DepositDate>,

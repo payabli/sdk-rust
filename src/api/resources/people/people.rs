@@ -405,6 +405,7 @@ impl PeopleClient {
     /// `matchScore` showing how closely it matches, and an external identity
     /// vendor can enrich the results. Each result's `dateOfBirth` is masked.
     /// To get the full value, use the unmasked search.
+    /// Requires the `people_read` permission.
     ///
     /// # Arguments
     ///
@@ -476,6 +477,10 @@ impl PeopleClient {
     /// each result's `dateOfBirth` unmasked. The query parameters, request
     /// body, and other response fields match the standard people search.
     /// Provide at least one of `firstName` or `lastName`.
+    /// Requires the `people_read_sensitive` permission. The standard search
+    /// requires `people_read`, which isn't enough for this endpoint. A caller
+    /// without `people_read_sensitive` gets `403 Forbidden` with an empty
+    /// response body.
     ///
     /// # Arguments
     ///

@@ -1879,9 +1879,11 @@ async fn main() {
 <dl>
 <dd>
 
-Make a temporary microdeposit in a customer account to verify the customer's ownership and access to the target account. Reverse the microdeposit with `reverseCredit`. Payabli doesn't automatically make microdeposits when you add a bank account, you must manually make the requests.
+Make a temporary microdeposit in a customer account to verify the customer's ownership and access to the target account. Reverse the microdeposit with `reverseCredit`. Payabli doesn't automatically make microdeposits when you add a bank account, so you must make the requests yourself.
 
 This feature must be enabled by Payabli on a per-merchant basis. Contact support for help.
+
+Each merchant has an ACH credit limit, set in its ACH configuration. The limit defaults to `0`, so Payabli rejects ACH credits until the merchant's limit is set. The amount must also be within the merchant's minimum and maximum transaction amounts. ACH credits have no count limit of their own, but the general API rate limit and the account's risk rules still apply.
 </dd>
 </dl>
 </dd>
@@ -4848,6 +4850,13 @@ Example: totalAmount(gt)=20 return all records with totalAmount greater than 20.
 <dd>
 
 Sends an invoice from an entrypoint via email.
+
+Requires a token with the `invoices_update` permission. A token
+without it gets `403 Forbidden` with an empty response body.
+
+An invoice can be sent up to 5 times in 24 hours, counted from the
+first send. Only sends that go out count toward the limit. Further
+sends return `429 Too Many Requests` until the 24-hour window ends.
 </dd>
 </dl>
 </dd>
@@ -5595,6 +5604,16 @@ async fn main() {
 <dd>
 
 Send a payment link to the specified email addresses or phone numbers.
+
+Requires a token with the `paymentlink_create` or
+`vendorpaymentlink_create` permission. A token without either one,
+including a public token or a payment link temporary token, gets
+`403 Forbidden` with an empty response body.
+
+A payment link can be sent up to 5 times in 24 hours, counted from
+the first send. Sends through the send and push endpoints share this
+limit, and only sends that go out count toward it. Further sends
+return `429 Too Many Requests` until the 24-hour window ends.
 </dd>
 </dl>
 </dd>
@@ -5745,6 +5764,16 @@ async fn main() {
 <dd>
 
 Sends a payment link to the specified email addresses.
+
+Requires a token with the `paymentlink_create` or
+`vendorpaymentlink_create` permission. A token without either one,
+including a public token or a payment link temporary token, gets
+`403 Forbidden` with an empty response body.
+
+A payment link can be sent up to 5 times in 24 hours, counted from
+the first send. Sends through the send and push endpoints share this
+limit, and only sends that go out count toward it. Further sends
+return `429 Too Many Requests` until the 24-hour window ends.
 </dd>
 </dl>
 </dd>
@@ -8546,7 +8575,7 @@ See [Filters and Conditions Reference](/developers/developer-guides/pay-ops-repo
 **Accepted field names:**
 
 - `settlementDate` (gt, ge, lt, le, eq, ne)
-- `depositDate` (gt, ge, lt, le, eq, ne)
+- `depositDate` (gt, ge, lt, le, eq, ne): the date the funds were deposited. A released payment matches the deposit date of the batch it's funded in, not its original batch. See [Held and released payments](/guides/pay-in-batches-funding-overview#held-and-released-payments).
 - `transId`  (ne, eq, ct, nct)
 - `gatewayTransId`  (ne, eq, ct, nct)
 - `method`   (in, nin, eq, ne)
@@ -8734,7 +8763,7 @@ See [Filters and Conditions Reference](/developers/developer-guides/pay-ops-repo
 **Accepted field names:**
 
 - `settlementDate` (gt, ge, lt, le, eq, ne)
-- `depositDate` (gt, ge, lt, le, eq, ne)
+- `depositDate` (gt, ge, lt, le, eq, ne): the date the funds were deposited. A released payment matches the deposit date of the batch it's funded in, not its original batch. See [Held and released payments](/guides/pay-in-batches-funding-overview#held-and-released-payments).
 - `transId`  (ne, eq, ct, nct)
 - `gatewayTransId`  (ne, eq, ct, nct)
 - `method`   (in, nin, eq, ne)
@@ -10169,7 +10198,7 @@ See [Filters and Conditions Reference](/developers/developer-guides/pay-ops-repo
 <dl>
 <dd>
 
-Returns a list of cloud and AXIUM devices for a single paypoint. Use filters to limit results. Include the `exportFormat` query parameter to return the results as a file instead of a JSON response.
+Returns a list of cloud and AXIUM devices for a single paypoint. Use filters to limit results. Include the `exportFormat` query parameter to return the results as a file instead of a JSON response. This endpoint requires the `pos_read` permission.
 </dd>
 </dl>
 </dd>
@@ -10199,7 +10228,473 @@ async fn main() {
             &ListDevicesQueryRequest {
                 from_record: Some(0),
                 limit_record: Some(20),
-                sort_by: Some("desc(createdAt)".to_string()),
+                sort_by: Some("desc(createdDate)".to_string()),
+                ..Default::default()
+            },
+            None,
+        )
+        .await;
+}
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**entry:** `Entry` — The entity's entrypoint identifier. [Learn more](/developers/api-reference/api-overview#entrypoint-vs-entry)
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**export_format:** `Option<ExportFormat>` 
+
+Export format for file downloads. When specified, returns data as a
+file instead of JSON. An export includes every matching record and
+ignores `fromRecord`. If more than 30,000 records match, or you send
+a `limitRecord` above 30,000, the request returns `400`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**from_record:** `Option<i64>` — The number of records to skip before starting to collect the result set.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**limit_record:** `Option<i64>` 
+
+Max number of records to return for the query. Defaults to 20. Use
+`0` or a negative value to return all matching records. A value that
+isn't an integer returns `400`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**parameters:** `Option<std::collections::HashMap<String, Option<String>>>` 
+
+Collection of field names, conditions, and values used to filter
+the query.
+
+<Info>
+  **You must remove `parameters=` from the request before you send it, otherwise Payabli will ignore the filters.**
+
+  Because of a technical limitation, you can't make a request that includes filters from the API console on this page. The response won't be filtered. Instead, copy the request, remove `parameters=` and run the request in a different client, for example:
+
+  --url https://api-sandbox.payabli.com/api/Query/devices/8cfec329267?parameters=status=1&limitRecord=20
+
+  should become:
+
+  --url https://api-sandbox.payabli.com/api/Query/devices/8cfec329267?status=1&limitRecord=20
+</Info>
+
+See [Filters and Conditions
+Reference](/developers/developer-guides/pay-ops-reporting-engine-overview#filters-and-conditions-reference)
+for more information.
+
+**Accepted field names:**
+
+
+- `deviceId` (eq, ne, ct, nct)
+
+- `serialNumber` (eq, ne, ct, nct)
+
+- `friendlyName` (eq, ne, ct, nct)
+
+- `description` (eq, ne, ct, nct)
+
+- `model` (eq, ne, ct, nct)
+
+- `make` (eq, ne, ct, nct)
+
+- `macAddress` (eq, ne, ct, nct)
+
+- `registrationCode` (eq, ne, ct, nct)
+
+- `status` (eq, ne, in, nin). Accepts the `deviceStatus` values: `0` (Inactive), `1` (Active), `2` (Pending), `3` (Superseded), `4` (Unregistering), or `5` (Unregistered). You can also send the status name, such as `status=Active`, in any letter case. Use `status=1` to return active devices, which are registered and eligible to process transactions. Active devices can be `online`, `busy`, or `offline`, so check each record's `operationalStatus` for `online` before you send a transaction.
+
+- `deviceType` (eq, ne, in, nin). Accepts `0` (`None`), `1` (`SemiIntegrated`), `2` (`Standalone`), or `3` (`Softpos`). You can also send the type name, such as `deviceType=Standalone`.
+
+- `deviceOs` (eq, ne, in, nin). Accepts `0` (None), `1` (iOS), or `2` (Android).
+
+- `appVersion` (eq, ne, ct, nct)
+
+- `osVersion` (eq, ne, ct, nct)
+
+- `activationAttempts` (eq, ne, gt, ge, lt, le)
+
+- `createdDate` (gt, ge, lt, le, eq, ne)
+
+- `updatedDate` (gt, ge, lt, le, eq, ne)
+
+- `lastHealthCheck` (gt, ge, lt, le, eq, ne)
+
+- `activationExpiry` (gt, ge, lt, le, eq, ne). This filter corresponds to the `activationCodeExpiry` response field.
+
+- `paypointId` (eq, ne)
+
+- `paypointDba` (eq, ne, ct, nct)
+
+- `paypointLegal` (eq, ne, ct, nct)
+
+- `paypointEntry` (eq, ne, ct, nct)
+
+- `externalPaypointId` (eq, ne, ct, nct)
+
+- `parentOrgId` (eq, ne)
+
+- `parentOrgName` (eq, ne, ct, nct)
+
+- `paypointLogo` (eq, ne, ct, nct)
+
+- `parentOrgLogo` (eq, ne, ct, nct)
+
+- `transactionCount` (eq, ne, gt, ge, lt, le)
+
+- `volumeProcessed` (eq, ne, gt, ge, lt, le)
+
+
+**Accepted comparison operators:**
+
+- `eq` or empty => equal
+
+- `gt` => greater than
+
+- `ge` => greater or equal
+
+- `lt` => less than
+
+- `le` => less or equal
+
+- `ne` => not equal
+
+- `ct` => contains
+
+- `nct` => not contains
+
+- `in` => inside array
+
+- `nin` => not inside array
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**sort_by:** `Option<String>` 
+
+The field name to use for sorting results. Use `desc(field_name)` to
+sort descending by `field_name`, and use `asc(field_name)` to sort
+ascending by `field_name`. Use a filter field name, such as
+`createdDate`, not a response field name, such as `createdAt`. The
+query ignores a field name it doesn't recognize.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.query.<a href="/src/api/resources/query/client.rs">list_devices_org</a>(org_id: i64, export_format: Option&lt;Option&lt;ExportFormat&gt;&gt;, from_record: Option&lt;Option&lt;i64&gt;&gt;, limit_record: Option&lt;Option&lt;i64&gt;&gt;, parameters: Option&lt;Option&lt;std::collections::HashMap&lt;String, Option&lt;String&gt;&gt;&gt;&gt;, sort_by: Option&lt;Option&lt;String&gt;&gt;) -> Result&lt;QueryDeviceResponse, ApiError&gt;</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns a list of cloud and AXIUM devices for a single organization. Use filters to limit results. Include the `exportFormat` query parameter to return the results as a file instead of a JSON response. This endpoint requires the `pos_read` permission.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```rust
+use payabli_api::prelude::*;
+
+#[tokio::main]
+async fn main() {
+    let config = ClientConfig {
+        ..Default::default()
+    };
+    let client = ApiClient::new(config).expect("Failed to build client");
+    client
+        .query
+        .list_devices_org(
+            900123,
+            &ListDevicesOrgQueryRequest {
+                from_record: Some(0),
+                limit_record: Some(20),
+                sort_by: Some("desc(createdDate)".to_string()),
+                ..Default::default()
+            },
+            None,
+        )
+        .await;
+}
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**org_id:** `i64` — The numeric identifier for organization, assigned by Payabli.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**export_format:** `Option<ExportFormat>` 
+
+Export format for file downloads. When specified, returns data as a
+file instead of JSON. An export includes every matching record and
+ignores `fromRecord`. If more than 30,000 records match, or you send
+a `limitRecord` above 30,000, the request returns `400`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**from_record:** `Option<i64>` — The number of records to skip before starting to collect the result set.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**limit_record:** `Option<i64>` 
+
+Max number of records to return for the query. Defaults to 20. Use
+`0` or a negative value to return all matching records. A value that
+isn't an integer returns `400`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**parameters:** `Option<std::collections::HashMap<String, Option<String>>>` 
+
+Collection of field names, conditions, and values used to filter
+the query.
+
+<Info>
+  **You must remove `parameters=` from the request before you send it, otherwise Payabli will ignore the filters.**
+
+  Because of a technical limitation, you can't make a request that includes filters from the API console on this page. The response won't be filtered. Instead, copy the request, remove `parameters=` and run the request in a different client, for example:
+
+  --url https://api-sandbox.payabli.com/api/Query/devices/org/900123?parameters=status=1&limitRecord=20
+
+  should become:
+
+  --url https://api-sandbox.payabli.com/api/Query/devices/org/900123?status=1&limitRecord=20
+</Info>
+
+See [Filters and Conditions
+Reference](/developers/developer-guides/pay-ops-reporting-engine-overview#filters-and-conditions-reference)
+for more information.
+
+**Accepted field names:**
+
+
+- `deviceId` (eq, ne, ct, nct)
+
+- `serialNumber` (eq, ne, ct, nct)
+
+- `friendlyName` (eq, ne, ct, nct)
+
+- `description` (eq, ne, ct, nct)
+
+- `model` (eq, ne, ct, nct)
+
+- `make` (eq, ne, ct, nct)
+
+- `macAddress` (eq, ne, ct, nct)
+
+- `registrationCode` (eq, ne, ct, nct)
+
+- `status` (eq, ne, in, nin). Accepts the `deviceStatus` values: `0` (Inactive), `1` (Active), `2` (Pending), `3` (Superseded), `4` (Unregistering), or `5` (Unregistered). You can also send the status name, such as `status=Active`, in any letter case. Use `status=1` to return active devices, which are registered and eligible to process transactions. Active devices can be `online`, `busy`, or `offline`, so check each record's `operationalStatus` for `online` before you send a transaction.
+
+- `deviceType` (eq, ne, in, nin). Accepts `0` (`None`), `1` (`SemiIntegrated`), `2` (`Standalone`), or `3` (`Softpos`). You can also send the type name, such as `deviceType=Standalone`.
+
+- `deviceOs` (eq, ne, in, nin). Accepts `0` (None), `1` (iOS), or `2` (Android).
+
+- `appVersion` (eq, ne, ct, nct)
+
+- `osVersion` (eq, ne, ct, nct)
+
+- `activationAttempts` (eq, ne, gt, ge, lt, le)
+
+- `createdDate` (gt, ge, lt, le, eq, ne)
+
+- `updatedDate` (gt, ge, lt, le, eq, ne)
+
+- `lastHealthCheck` (gt, ge, lt, le, eq, ne)
+
+- `activationExpiry` (gt, ge, lt, le, eq, ne). This filter corresponds to the `activationCodeExpiry` response field.
+
+- `paypointId` (eq, ne)
+
+- `paypointDba` (eq, ne, ct, nct)
+
+- `paypointLegal` (eq, ne, ct, nct)
+
+- `paypointEntry` (eq, ne, ct, nct)
+
+- `externalPaypointId` (eq, ne, ct, nct)
+
+- `parentOrgId` (eq, ne)
+
+- `parentOrgName` (eq, ne, ct, nct)
+
+- `paypointLogo` (eq, ne, ct, nct)
+
+- `parentOrgLogo` (eq, ne, ct, nct)
+
+- `transactionCount` (eq, ne, gt, ge, lt, le)
+
+- `volumeProcessed` (eq, ne, gt, ge, lt, le)
+
+
+**Accepted comparison operators:**
+
+- `eq` or empty => equal
+
+- `gt` => greater than
+
+- `ge` => greater or equal
+
+- `lt` => less than
+
+- `le` => less or equal
+
+- `ne` => not equal
+
+- `ct` => contains
+
+- `nct` => not contains
+
+- `in` => inside array
+
+- `nin` => not inside array
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**sort_by:** `Option<String>` 
+
+The field name to use for sorting results. Use `desc(field_name)` to
+sort descending by `field_name`, and use `asc(field_name)` to sort
+ascending by `field_name`. Use a filter field name, such as
+`createdDate`, not a response field name, such as `createdAt`. The
+query ignores a field name it doesn't recognize.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.query.<a href="/src/api/resources/query/client.rs">list_device_orders</a>(entry: Entry, export_format: Option&lt;Option&lt;ExportFormat&gt;&gt;, from_record: Option&lt;Option&lt;i64&gt;&gt;, limit_record: Option&lt;Option&lt;i64&gt;&gt;, parameters: Option&lt;Option&lt;std::collections::HashMap&lt;String, Option&lt;String&gt;&gt;&gt;&gt;, sort_by: Option&lt;Option&lt;String&gt;&gt;) -> Result&lt;QueryDeviceOrderResponse, ApiError&gt;</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns a list of device orders for a single paypoint. Use filters to limit results. Include the `exportFormat` query parameter to return the results as a file instead of a JSON response.
+
+This endpoint requires the `deviceorder_read` permission.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```rust
+use payabli_api::prelude::*;
+
+#[tokio::main]
+async fn main() {
+    let config = ClientConfig {
+        ..Default::default()
+    };
+    let client = ApiClient::new(config).expect("Failed to build client");
+    client
+        .query
+        .list_device_orders(
+            &Entry("8cfec329267".to_string()),
+            &ListDeviceOrdersQueryRequest {
+                limit_record: Some(5),
                 ..Default::default()
             },
             None,
@@ -10262,11 +10757,11 @@ the query.
 
   Because of a technical limitation, you can't make a request that includes filters from the API console on this page. The response won't be filtered. Instead, copy the request, remove `parameters=` and run the request in a different client, for example:
 
-  --url https://api-sandbox.payabli.com/api/Query/devices/8cfec329267?parameters=status=1&limitRecord=20
+  --url https://api-sandbox.payabli.com/api/Query/deviceOrders/8cfec329267?parameters=status(in)=Paid|Dispatched&limitRecord=20
 
   should become:
 
-  --url https://api-sandbox.payabli.com/api/Query/devices/8cfec329267?status=1&limitRecord=20
+  --url https://api-sandbox.payabli.com/api/Query/deviceOrders/8cfec329267?status(in)=Paid|Dispatched&limitRecord=20
 </Info>
 
 See [Filters and Conditions
@@ -10275,61 +10770,29 @@ for more information.
 
 **Accepted field names:**
 
+- `status` (eq, ne, ct, nct, in, nin)
 
-- `deviceId` (eq, ne, ct, nct)
+- `paymentStatus` (eq, ne, ct, nct, in, nin)
 
-- `serialNumber` (eq, ne, ct, nct)
+- `orderNumber` (eq, ne, ct, nct, in, nin)
 
-- `friendlyName` (eq, ne, ct, nct)
+- `organizationId` (eq, ne, gt, ge, lt, le, in, nin)
 
-- `description` (eq, ne, ct, nct)
+- `paypointId` (eq, ne, gt, ge, lt, le, in, nin)
 
-- `model` (eq, ne, ct, nct)
+- `organizationName` (eq, ne, ct, nct, in, nin)
 
-- `make` (eq, ne, ct, nct)
+- `paypointName` (eq, ne, ct, nct, in, nin)
 
-- `macAddress` (eq, ne, ct, nct)
+- `entryName` (eq, ne, ct, nct, in, nin)
 
-- `registrationCode` (eq, ne, ct, nct)
+- `trackingNumber` (eq, ne, ct, nct, in, nin)
 
-- `status` (eq, ne, in, nin)
+- `orderDate` (gt, ge, lt, le, eq, ne)
 
-- `deviceType` (eq, ne, in, nin)
+- `deliveredAt` (gt, ge, lt, le, eq, ne)
 
-- `deviceOs` (eq, ne, in, nin)
-
-- `activationAttempts` (eq, ne, gt, ge, lt, le)
-
-- `createdDate` (gt, ge, lt, le, eq, ne)
-
-- `updatedDate` (gt, ge, lt, le, eq, ne)
-
-- `lastHealthCheck` (gt, ge, lt, le, eq, ne)
-
-- `activationExpiry` (gt, ge, lt, le, eq, ne). This filter corresponds to the `activationCodeExpiry` response field.
-
-- `paypointId` (eq, ne)
-
-- `paypointDba` (eq, ne, ct, nct)
-
-- `paypointLegal` (eq, ne, ct, nct)
-
-- `paypointEntry` (eq, ne, ct, nct)
-
-- `externalPaypointId` (eq, ne, ct, nct)
-
-- `parentOrgId` (eq, ne)
-
-- `parentOrgName` (eq, ne, ct, nct)
-
-- `paypointLogo` (eq, ne, ct, nct)
-
-- `parentOrgLogo` (eq, ne, ct, nct)
-
-- `transactionCount` (eq, ne, gt, ge, lt, le)
-
-- `volumeProcessed` (eq, ne, gt, ge, lt, le)
-
+- `total` (eq, ne, gt, ge, lt, le, in, nin)
 
 **Accepted comparison operators:**
 
@@ -10359,7 +10822,7 @@ for more information.
 <dl>
 <dd>
 
-**sort_by:** `Option<String>` — The field name to use for sorting results. Use `desc(field_name)` to sort descending by `field_name`, and use `asc(field_name)` to sort ascending by `field_name`.
+**sort_by:** `Option<String>` — The field name to use for sorting results. Use `desc(field_name)` to sort descending by `field_name`, and use `asc(field_name)` to sort ascending by `field_name`. Defaults to `desc(orderDate)`, newest orders first.
     
 </dd>
 </dl>
@@ -10371,7 +10834,7 @@ for more information.
 </dl>
 </details>
 
-<details><summary><code>client.query.<a href="/src/api/resources/query/client.rs">list_devices_org</a>(org_id: i64, export_format: Option&lt;Option&lt;ExportFormat&gt;&gt;, from_record: Option&lt;Option&lt;i64&gt;&gt;, limit_record: Option&lt;Option&lt;i64&gt;&gt;, parameters: Option&lt;Option&lt;std::collections::HashMap&lt;String, Option&lt;String&gt;&gt;&gt;&gt;, sort_by: Option&lt;Option&lt;String&gt;&gt;) -> Result&lt;QueryDeviceResponse, ApiError&gt;</code></summary>
+<details><summary><code>client.query.<a href="/src/api/resources/query/client.rs">list_device_orders_org</a>(org_id: i64, export_format: Option&lt;Option&lt;ExportFormat&gt;&gt;, from_record: Option&lt;Option&lt;i64&gt;&gt;, limit_record: Option&lt;Option&lt;i64&gt;&gt;, parameters: Option&lt;Option&lt;std::collections::HashMap&lt;String, Option&lt;String&gt;&gt;&gt;&gt;, sort_by: Option&lt;Option&lt;String&gt;&gt;) -> Result&lt;QueryDeviceOrderResponse, ApiError&gt;</code></summary>
 <dl>
 <dd>
 
@@ -10383,7 +10846,9 @@ for more information.
 <dl>
 <dd>
 
-Returns a list of cloud and AXIUM devices for a single organization. Use filters to limit results. Include the `exportFormat` query parameter to return the results as a file instead of a JSON response.
+Returns a list of device orders for a single organization. Use filters to limit results. Include the `exportFormat` query parameter to return the results as a file instead of a JSON response.
+
+This endpoint requires the `deviceorder_read` permission.
 </dd>
 </dl>
 </dd>
@@ -10408,12 +10873,10 @@ async fn main() {
     let client = ApiClient::new(config).expect("Failed to build client");
     client
         .query
-        .list_devices_org(
+        .list_device_orders_org(
             900123,
-            &ListDevicesOrgQueryRequest {
-                from_record: Some(0),
-                limit_record: Some(20),
-                sort_by: Some("desc(createdAt)".to_string()),
+            &ListDeviceOrdersOrgQueryRequest {
+                limit_record: Some(5),
                 ..Default::default()
             },
             None,
@@ -10476,11 +10939,11 @@ the query.
 
   Because of a technical limitation, you can't make a request that includes filters from the API console on this page. The response won't be filtered. Instead, copy the request, remove `parameters=` and run the request in a different client, for example:
 
-  --url https://api-sandbox.payabli.com/api/Query/devices/org/900123?parameters=status=1&limitRecord=20
+  --url https://api-sandbox.payabli.com/api/Query/deviceOrders/org/900123?parameters=status(in)=Paid|Dispatched&limitRecord=20
 
   should become:
 
-  --url https://api-sandbox.payabli.com/api/Query/devices/org/900123?status=1&limitRecord=20
+  --url https://api-sandbox.payabli.com/api/Query/deviceOrders/org/900123?status(in)=Paid|Dispatched&limitRecord=20
 </Info>
 
 See [Filters and Conditions
@@ -10489,61 +10952,29 @@ for more information.
 
 **Accepted field names:**
 
+- `status` (eq, ne, ct, nct, in, nin)
 
-- `deviceId` (eq, ne, ct, nct)
+- `paymentStatus` (eq, ne, ct, nct, in, nin)
 
-- `serialNumber` (eq, ne, ct, nct)
+- `orderNumber` (eq, ne, ct, nct, in, nin)
 
-- `friendlyName` (eq, ne, ct, nct)
+- `organizationId` (eq, ne, gt, ge, lt, le, in, nin)
 
-- `description` (eq, ne, ct, nct)
+- `paypointId` (eq, ne, gt, ge, lt, le, in, nin)
 
-- `model` (eq, ne, ct, nct)
+- `organizationName` (eq, ne, ct, nct, in, nin)
 
-- `make` (eq, ne, ct, nct)
+- `paypointName` (eq, ne, ct, nct, in, nin)
 
-- `macAddress` (eq, ne, ct, nct)
+- `entryName` (eq, ne, ct, nct, in, nin)
 
-- `registrationCode` (eq, ne, ct, nct)
+- `trackingNumber` (eq, ne, ct, nct, in, nin)
 
-- `status` (eq, ne, in, nin)
+- `orderDate` (gt, ge, lt, le, eq, ne)
 
-- `deviceType` (eq, ne, in, nin)
+- `deliveredAt` (gt, ge, lt, le, eq, ne)
 
-- `deviceOs` (eq, ne, in, nin)
-
-- `activationAttempts` (eq, ne, gt, ge, lt, le)
-
-- `createdDate` (gt, ge, lt, le, eq, ne)
-
-- `updatedDate` (gt, ge, lt, le, eq, ne)
-
-- `lastHealthCheck` (gt, ge, lt, le, eq, ne)
-
-- `activationExpiry` (gt, ge, lt, le, eq, ne). This filter corresponds to the `activationCodeExpiry` response field.
-
-- `paypointId` (eq, ne)
-
-- `paypointDba` (eq, ne, ct, nct)
-
-- `paypointLegal` (eq, ne, ct, nct)
-
-- `paypointEntry` (eq, ne, ct, nct)
-
-- `externalPaypointId` (eq, ne, ct, nct)
-
-- `parentOrgId` (eq, ne)
-
-- `parentOrgName` (eq, ne, ct, nct)
-
-- `paypointLogo` (eq, ne, ct, nct)
-
-- `parentOrgLogo` (eq, ne, ct, nct)
-
-- `transactionCount` (eq, ne, gt, ge, lt, le)
-
-- `volumeProcessed` (eq, ne, gt, ge, lt, le)
-
+- `total` (eq, ne, gt, ge, lt, le, in, nin)
 
 **Accepted comparison operators:**
 
@@ -10573,7 +11004,7 @@ for more information.
 <dl>
 <dd>
 
-**sort_by:** `Option<String>` — The field name to use for sorting results. Use `desc(field_name)` to sort descending by `field_name`, and use `asc(field_name)` to sort ascending by `field_name`.
+**sort_by:** `Option<String>` — The field name to use for sorting results. Use `desc(field_name)` to sort descending by `field_name`, and use `asc(field_name)` to sort ascending by `field_name`. Defaults to `desc(orderDate)`, newest orders first.
     
 </dd>
 </dl>
@@ -12002,7 +12433,7 @@ See [Filters and Conditions Reference](/developers/developer-guides/pay-ops-repo
 **Accepted field names:**
 
 - `settlementDate` (gt, ge, lt, le, eq, ne)
-- `depositDate` (gt, ge, lt, le, eq, ne)
+- `depositDate` (gt, ge, lt, le, eq, ne): the date the funds were deposited. A released payment matches the deposit date of the batch it's funded in, not its original batch. See [Held and released payments](/guides/pay-in-batches-funding-overview#held-and-released-payments).
 - `transId`  (ne, eq, ct, nct)
 - `gatewayTransId`  (ne, eq, ct, nct)
 - `method`   (in, nin, eq, ne)
@@ -12191,7 +12622,7 @@ See [Filters and Conditions Reference](/developers/developer-guides/pay-ops-repo
 **Accepted field names:**
 
 - `settlementDate` (gt, ge, lt, le, eq, ne)
-- `depositDate` (gt, ge, lt, le, eq, ne)
+- `depositDate` (gt, ge, lt, le, eq, ne): the date the funds were deposited. A released payment matches the deposit date of the batch it's funded in, not its original batch. See [Held and released payments](/guides/pay-in-batches-funding-overview#held-and-released-payments).
 - `transId`  (ne, eq, ct, nct)
 - `gatewayTransId`  (ne, eq, ct, nct)
 - `method`   (in, nin, eq, ne)
@@ -16159,6 +16590,300 @@ async fn main() {
 </dl>
 </details>
 
+<details><summary><code>client.device.<a href="/src/api/resources/device/client.rs">update_status</a>(entry: String, device_id: String, request: DeviceStatusRequest) -> Result&lt;DeviceLifecycleResponse, ApiError&gt;</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Deactivates or activates a semi-integrated or standalone device that
+Payabli manages, such as an AXIUM device. Set `deviceStatus` to `0` to
+deactivate the device, or to `1` to activate it again.
+
+A deactivated device keeps its registration and history, but it refuses
+new sales and authorizations with error `E7070`. You can deactivate a
+device that's `Active` or `Pending`, and activate a device that's
+`Inactive`. Any other change returns `409`.
+
+To remove a device from its paypoint for good, unregister it instead.
+See [Manage AXIUM devices](/guides/pay-in-developer-devices-axium-manage).
+
+Requires one of the `device_operation`, `device_update`, or
+`pos_create` permissions.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```rust
+use payabli_api::prelude::*;
+
+#[tokio::main]
+async fn main() {
+    let config = ClientConfig {
+        ..Default::default()
+    };
+    let client = ApiClient::new(config).expect("Failed to build client");
+    client
+        .device
+        .update_status(
+            &"8cfec329267".to_string(),
+            &"499585-389fj484-3jcj8hj3".to_string(),
+            &DeviceStatusRequest { device_status: 0 },
+            None,
+        )
+        .await;
+}
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**entry:** `String` — The paypoint's entrypoint identifier. [Learn more](/developers/api-reference/api-overview#entrypoint-vs-entry)
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**device_id:** `String` — The device's ID.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**device_status:** `i64` 
+
+The status to move the device to:
+
+- `0`: Inactive. Deactivates the device.
+- `1`: Active. Activates a deactivated device.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.device.<a href="/src/api/resources/device/client.rs">unregister</a>(entry: String, device_id: String) -> Result&lt;DeviceLifecycleResponse, ApiError&gt;</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Starts unregistering a semi-integrated or standalone device that
+Payabli manages, such as an AXIUM device. You can unregister a device
+that's `Active` or `Inactive`.
+
+Payabli sends the unregister command to the device and moves it to
+`Unregistering` (`4`). The device can't take payments from this point.
+When the device next connects and confirms, it moves to `Unregistered`
+(`5`). If the device will never connect again, for example because it's
+lost, use
+[Force unregister a device](/developers/api-reference/device/force-unregister-device)
+to move it to `Unregistered`.
+
+You can't undo an unregistration. To use the device again, register it
+with a new activation code. Payabli adds it as a new device with a new
+`deviceId`.
+
+Sending this request for a device that's already `Unregistering` or
+`Unregistered` changes nothing and returns `200` with the device's
+current status.
+
+Requires one of the `device_delete` or `pos_delete` permissions.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```rust
+use payabli_api::prelude::*;
+
+#[tokio::main]
+async fn main() {
+    let config = ClientConfig {
+        ..Default::default()
+    };
+    let client = ApiClient::new(config).expect("Failed to build client");
+    client
+        .device
+        .unregister(
+            &"8cfec329267".to_string(),
+            &"499585-389fj484-3jcj8hj3".to_string(),
+            None,
+        )
+        .await;
+}
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**entry:** `String` — The paypoint's entrypoint identifier. [Learn more](/developers/api-reference/api-overview#entrypoint-vs-entry)
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**device_id:** `String` — The device's ID.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.device.<a href="/src/api/resources/device/client.rs">force_unregister</a>(entry: String, device_id: String) -> Result&lt;DeviceLifecycleResponse, ApiError&gt;</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Finishes unregistering a device that's stuck in `Unregistering` (`4`)
+without waiting for the device to confirm. Use it only for a device you
+no longer have, for example because it's lost. The device moves to
+`Unregistered` (`5`), and its credentials are revoked right away. The
+device can't be activated again, the same as after a normal
+unregistration. To use it again, register it with a new activation
+code. If you still have the device, keep it connected so it can confirm
+the unregistration instead.
+
+Start the unregistration with
+[Unregister a device](/developers/api-reference/device/unregister-device)
+first. A device in any other status returns `409`.
+
+Requires one of the `device_delete` or `pos_delete` permissions.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```rust
+use payabli_api::prelude::*;
+
+#[tokio::main]
+async fn main() {
+    let config = ClientConfig {
+        ..Default::default()
+    };
+    let client = ApiClient::new(config).expect("Failed to build client");
+    client
+        .device
+        .force_unregister(
+            &"8cfec329267".to_string(),
+            &"499585-389fj484-3jcj8hj3".to_string(),
+            None,
+        )
+        .await;
+}
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**entry:** `String` — The paypoint's entrypoint identifier. [Learn more](/developers/api-reference/api-overview#entrypoint-vs-entry)
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**device_id:** `String` — The device's ID.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 ## TapToPay
 <details><summary><code>client.taptopay.<a href="/src/api/resources/taptopay/client.rs">activation_challenge</a>(request: TapToPayActivationChallengeRequest) -> Result&lt;TapToPayActivationChallengeResponse, ApiError&gt;</code></summary>
 <dl>
@@ -16241,6 +16966,670 @@ async fn main() {
 <dd>
 
 **device_id:** `String` — The device identifier (`poiId`) returned when the device was registered.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+## DeviceOrder
+<details><summary><code>client.device_order.<a href="/src/api/resources/device_order/client.rs">get_device_ordering_enabled</a>(entry: Entry) -> Result&lt;DeviceOrderEnabledResponse, ApiError&gt;</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Checks whether device ordering is enabled for an organization or
+paypoint. Call this first, and hide device ordering from your users
+when `enabled` is `false`.
+
+This endpoint always returns `200`. If you aren't authorized for the
+entry, it returns `false`, so you can't use it to check whether an
+entry exists.
+
+This endpoint requires one of the `deviceorder_read` or `pos_read` permissions.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```rust
+use payabli_api::prelude::*;
+
+#[tokio::main]
+async fn main() {
+    let config = ClientConfig {
+        ..Default::default()
+    };
+    let client = ApiClient::new(config).expect("Failed to build client");
+    client
+        .device_order
+        .get_device_ordering_enabled(&Entry("8cfec329267".to_string()), None)
+        .await;
+}
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**entry:** `Entry` — The entity's entrypoint identifier. [Learn more](/developers/api-reference/api-overview#entrypoint-vs-entry)
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.device_order.<a href="/src/api/resources/device_order/client.rs">get_device_order_catalog</a>() -> Result&lt;DeviceOrderCatalogResponse, ApiError&gt;</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns the devices you can order, the available payment options, the
+shipping carriers Payabli uses, and the URL of the terms the buyer must
+accept before you submit an order.
+
+This endpoint requires the `deviceorder_read` permission.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```rust
+use payabli_api::prelude::*;
+
+#[tokio::main]
+async fn main() {
+    let config = ClientConfig {
+        ..Default::default()
+    };
+    let client = ApiClient::new(config).expect("Failed to build client");
+    client.device_order.get_device_order_catalog(None).await;
+}
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.device_order.<a href="/src/api/resources/device_order/client.rs">get_device_order_recipients</a>() -> Result&lt;DeviceOrderRecipientsResponse, ApiError&gt;</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns the organizations and paypoints you can order devices for.
+Partners see their own organizations and everything beneath them.
+
+This endpoint requires the `deviceorder_read` permission.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```rust
+use payabli_api::prelude::*;
+
+#[tokio::main]
+async fn main() {
+    let config = ClientConfig {
+        ..Default::default()
+    };
+    let client = ApiClient::new(config).expect("Failed to build client");
+    client.device_order.get_device_order_recipients(None).await;
+}
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.device_order.<a href="/src/api/resources/device_order/client.rs">submit_device_order</a>(request: SubmitDeviceOrderRequest) -> Result&lt;DeviceOrderResponse, ApiError&gt;</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Places a device order. Payabli prices every line from the device
+catalog, so the request carries no amounts and no card data.
+
+After you place the order, its `payment.paymentStatus` is `Pending`.
+Collect the card with the embedded component and pay for the order
+with `POST /DeviceOrder/{orderNumber}/pay`.
+
+This endpoint requires an `Idempotency-Key` header. If you send the
+same key again, Payabli returns the original order instead of creating
+a new one.
+
+This endpoint requires the `deviceorder_create` permission.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```rust
+use payabli_api::prelude::*;
+
+#[tokio::main]
+async fn main() {
+    let config = ClientConfig {
+        ..Default::default()
+    };
+    let client = ApiClient::new(config).expect("Failed to build client");
+    client
+        .device_order
+        .submit_device_order(
+            &SubmitDeviceOrderRequest {
+                entry_name: Some("8cfec329267".to_string()),
+                lines: vec![DeviceOrderLine {
+                    device_profile_id: 67,
+                    quantity: 1,
+                    ..Default::default()
+                }],
+                bill_to: DeviceOrderAddress {
+                    line_1: "123 Main St".to_string(),
+                    city: "Austin".to_string(),
+                    state: "TX".to_string(),
+                    zip: "78701".to_string(),
+                    country: Some("US".to_string()),
+                    ..Default::default()
+                },
+                ship_to: DeviceOrderAddress {
+                    line_1: "123 Main St".to_string(),
+                    city: "Austin".to_string(),
+                    state: "TX".to_string(),
+                    zip: "78701".to_string(),
+                    country: Some("US".to_string()),
+                    ..Default::default()
+                },
+                contact_name: Some("Jordan Smith".to_string()),
+                contact_email: "jordan.smith@example.com".to_string(),
+                contact_phone: Some("5555550100".to_string()),
+                payment_option: Some(DeviceOrderPaymentOption::PayNow),
+                terms_accepted: true,
+                pay_inline: Some(true),
+                organization_id: None,
+            },
+            Some(
+                RequestOptions::new()
+                    .additional_header("Idempotency-Key", "a3f1c9e2-order-2026-10-16"),
+            ),
+        )
+        .await;
+}
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**organization_id:** `Option<String>` 
+
+The ID of the organization the devices are for. Required for an
+organization-level order. When you send `entryName`, you can omit it,
+and Payabli uses the paypoint's parent organization.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**entry_name:** `Option<String>` 
+
+The entry name of the paypoint the devices are for. Omit it for an
+organization-level order. Payabli matches the entry name without regard
+to letter case or leading and trailing spaces. The request returns `400`
+with the message `Recipient not found.` when the entry name doesn't
+exist or belongs to someone else, matches more than one paypoint, isn't
+in the organization you sent in `organizationId`, or is longer than 255
+characters.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**lines:** `Vec<DeviceOrderLine>` 
+
+The devices and quantities to order. Each device can appear only once,
+so use `quantity` to order more than one unit. An order can include up
+to 100 units in total.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**bill_to:** `DeviceOrderAddress` — The billing address for the order.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**ship_to:** `DeviceOrderAddress` — The address to ship the devices to.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**contact_name:** `Option<String>` — The name of the contact person for the order.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**contact_email:** `String` 
+
+The contact email for the order. Payabli sends the order
+confirmation and the payment receipt to this address.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**contact_phone:** `Option<String>` 
+
+The contact phone number for the order. When you send a value, it
+must contain 7 to 15 digits, optionally starting with `+`. Spaces,
+parentheses, periods, and hyphens are ignored.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**payment_option:** `Option<DeviceOrderPaymentOption>` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**terms_accepted:** `bool` 
+
+Confirms that the person placing the order accepted the terms at the
+catalog's `termsUrl`. Must be `true`. Show the terms to that person and
+send `true` only after they accept. Payabli records who placed the
+order and when.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**pay_inline:** `Option<bool>` 
+
+Set to `true` when you pay for the order with
+`POST /DeviceOrder/{orderNumber}/pay` right after you place it. Payabli
+then sends the order confirmation email after the payment is approved,
+instead of when you place the order. When it's `false` or omitted,
+Payabli sends the confirmation email when you place the order.
+
+If you set this to `true` and the order is paid some other way,
+Payabli sends only the payment receipt and no confirmation email.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.device_order.<a href="/src/api/resources/device_order/client.rs">get_device_order</a>(order_number: String) -> Result&lt;DeviceOrderResponse, ApiError&gt;</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns a device order, including its lines, payment details,
+shipment tracking, and history.
+
+Every order response includes `allowedNextStates`, the statuses you can
+move the order to from its current status. Use it to decide what to
+show your users, instead of building the order lifecycle into your code.
+
+This endpoint requires the `deviceorder_read` permission.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```rust
+use payabli_api::prelude::*;
+
+#[tokio::main]
+async fn main() {
+    let config = ClientConfig {
+        ..Default::default()
+    };
+    let client = ApiClient::new(config).expect("Failed to build client");
+    client
+        .device_order
+        .get_device_order(&"DO-000035".to_string(), None)
+        .await;
+}
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**order_number:** `String` — The order number.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.device_order.<a href="/src/api/resources/device_order/client.rs">pay_device_order</a>(order_number: String, request: PayDeviceOrderRequest) -> Result&lt;DeviceOrderResponse, ApiError&gt;</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Pays a `PayNow` order by card. First, load the embedded component with
+your own public token and `temporaryToken: true` to collect the card.
+Then send the temporary token ID it returns as `storedMethodId`. This
+endpoint accepts cards only.
+
+A temporary token can be used only once, even when the card is
+declined. If the card is declined, this endpoint returns `402` and the
+order isn't affected. Tokenize the card again and call this endpoint
+with the new ID. Don't place the order again.
+
+This endpoint requires the `deviceorder_create` permission.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```rust
+use payabli_api::prelude::*;
+
+#[tokio::main]
+async fn main() {
+    let config = ClientConfig {
+        ..Default::default()
+    };
+    let client = ApiClient::new(config).expect("Failed to build client");
+    client
+        .device_order
+        .pay_device_order(
+            &"DO-000035".to_string(),
+            &PayDeviceOrderRequest {
+                stored_method_id: "5084e643-a817-438c-adce-aed156326aae-854468".to_string(),
+            },
+            None,
+        )
+        .await;
+}
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**order_number:** `String` — The order number.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**stored_method_id:** `String` 
+
+The temporary token ID that the embedded component returns in
+`referenceId`. A temporary token can be used only once, even when the
+card is declined. After a decline, tokenize the card again and send the
+new ID.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.device_order.<a href="/src/api/resources/device_order/client.rs">cancel_device_order</a>(order_number: String, request: CancelDeviceOrderRequest) -> Result&lt;DeviceOrderResponse, ApiError&gt;</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Cancels a device order that's still `Placed`, meaning it isn't paid
+yet. For any other status, this endpoint returns `409`.
+
+To cancel an order that's already paid, contact Payabli. Payabli
+reverses the charge before it cancels a paid order. If Payabli can't
+reverse the charge, the order stays `Paid`.
+
+This endpoint requires the `deviceorder_update` permission.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```rust
+use payabli_api::prelude::*;
+
+#[tokio::main]
+async fn main() {
+    let config = ClientConfig {
+        ..Default::default()
+    };
+    let client = ApiClient::new(config).expect("Failed to build client");
+    client
+        .device_order
+        .cancel_device_order(
+            &"DO-000036".to_string(),
+            &CancelDeviceOrderRequest {
+                reason: Some("Ordered the wrong device".to_string()),
+                ..Default::default()
+            },
+            None,
+        )
+        .await;
+}
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**order_number:** `String` — The order number.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**reason:** `Option<String>` — An optional reason for canceling the order.
     
 </dd>
 </dl>
@@ -19708,6 +21097,7 @@ Provide at least one of `firstName` or `lastName`. Each result has a
 `matchScore` showing how closely it matches, and an external identity
 vendor can enrich the results. Each result's `dateOfBirth` is masked.
 To get the full value, use the unmasked search.
+Requires the `people_read` permission.
 </dd>
 </dl>
 </dd>
@@ -19794,6 +21184,10 @@ Searches for people by identity attributes during boarding, and returns
 each result's `dateOfBirth` unmasked. The query parameters, request
 body, and other response fields match the standard people search.
 Provide at least one of `firstName` or `lastName`.
+Requires the `people_read_sensitive` permission. The standard search
+requires `people_read`, which isn't enough for this endpoint. A caller
+without `people_read_sensitive` gets `403 Forbidden` with an empty
+response body.
 </dd>
 </dl>
 </dd>
@@ -24678,7 +26072,7 @@ See [Filters and Conditions Reference](/developers/developer-guides/pay-ops-repo
 **Accepted field names:**
 
   - `settlementDate` (gt, ge, lt, le, eq, ne)
-  - `depositDate` (gt, ge, lt, le, eq, ne)
+  - `depositDate` (gt, ge, lt, le, eq, ne): the date the funds were deposited. A released payment matches the deposit date of the batch it's funded in, not its original batch. See [Held and released payments](/guides/pay-in-batches-funding-overview#held-and-released-payments).
   - `transId`  (ne, eq, ct, nct)
   - `gatewayTransId`  (ne, eq, ct, nct)
   - `method`   (in, nin, eq, ne)
@@ -24860,7 +26254,7 @@ See [Filters and Conditions Reference](/developers/developer-guides/pay-ops-repo
 **Accepted field names:**
 
   - `settlementDate` (gt, ge, lt, le, eq, ne)
-  - `depositDate` (gt, ge, lt, le, eq, ne)
+  - `depositDate` (gt, ge, lt, le, eq, ne): the date the funds were deposited. A released payment matches the deposit date of the batch it's funded in, not its original batch. See [Held and released payments](/guides/pay-in-batches-funding-overview#held-and-released-payments).
   - `transId`  (ne, eq, ct, nct)
   - `gatewayTransId`  (ne, eq, ct, nct)
   - `method`   (in, nin, eq, ne)

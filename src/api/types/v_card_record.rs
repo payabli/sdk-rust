@@ -19,7 +19,7 @@ pub struct VCardRecord {
     /// The vCard CVC number.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cvc: Option<String>,
-    /// Expiration date in format YYYY-MM-DD. The minimum time to expire is 3 months, maximum is 3 years. If not provided, the default is 6 months.
+    /// Expiration date in format YYYY-MM-DD.
     #[serde(rename = "expirationDate")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expiration_date: Option<String>,

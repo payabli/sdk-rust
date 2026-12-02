@@ -1,5 +1,7 @@
 pub use crate::prelude::*;
 
+/// One device in a device list. Dates are returned in the caller's time
+/// zone.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DeviceQueryRecord {
     /// Unique identifier for the cloud device.
@@ -31,37 +33,57 @@ pub struct DeviceQueryRecord {
     #[serde(rename = "appVersion")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub app_version: Option<String>,
-    /// Version of Android running on the device.
+    /// Version of the operating system running on the device.
     #[serde(rename = "osVersion")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub os_version: Option<String>,
-    /// Type of device.
+    /// Type of device, as an integer.
+    ///
+    /// - `0`: `None`
+    /// - `1`: `SemiIntegrated`
+    /// - `2`: `Standalone`
+    /// - `3`: `Softpos`
     #[serde(rename = "deviceType")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_type: Option<i64>,
-    /// Lifecycle status of the device, as an integer. A value of `1` means the
-    /// device is active. This field doesn't show whether the device is running
-    /// a command. To check whether the device can accept a transaction now,
-    /// use `operationalStatus`.
+    /// Lifecycle status of the device, as an integer.
+    ///
+    /// - `0`: Inactive
+    /// - `1`: Active. The device is registered to the paypoint and eligible to
+    /// process transactions.
+    /// - `2`: Pending
+    /// - `3`: Superseded. A newer install replaced the device.
+    /// - `4`: Unregistering
+    /// - `5`: Unregistered
+    ///
+    /// An active device can be `online`, `busy`, or `offline`. This field
+    /// doesn't show whether the device can accept a transaction now. To check
+    /// that, use `operationalStatus`.
     #[serde(rename = "deviceStatus")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_status: Option<i64>,
     /// Shows whether the device can accept a transaction now. The value
     /// reflects the device's state when you send the query.
     ///
-    /// - `online`: The device is active and isn't running a command. It can
-    /// accept a transaction.
+    /// - `online`: The device is active, connected, and reachable. It isn't
+    /// running a command and can accept a transaction.
     /// - `busy`: The device is running a command that's pending, dispatched,
     /// or processing, and the command hasn't expired. A new transaction sent
     /// to the device fails with error `E7069` (Device busy). Wait for the
     /// command to finish or expire, then query the device again.
-    /// - `offline`: The device isn't active, so it can't accept transactions.
-    /// Its lifecycle status (`deviceStatus`) isn't active.
+    /// - `offline`: The device isn't reachable, so it can't accept
+    /// transactions. Either the device isn't active, or it's active
+    /// (`deviceStatus` of `1`) but disconnected or sleeping and has stopped
+    /// communicating with Payabli.
     ///
     /// Check this field before you send a transaction to a device.
     #[serde(rename = "operationalStatus")]
     pub operational_status: DeviceQueryRecordOperationalStatus,
-    /// Operating system of the device.
+    /// Operating system of the device, as an integer.
+    ///
+    /// - `0`: None
+    /// - `1`: iOS
+    /// - `2`: Android
     #[serde(rename = "deviceOs")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_os: Option<i64>,
@@ -129,11 +151,11 @@ pub struct DeviceQueryRecord {
     #[serde(rename = "parentOrgLogo")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent_org_logo: Option<String>,
-    /// Total number of transactions processed by this device.
+    /// Total number of approved transactions processed by this device.
     #[serde(rename = "transactionCount")]
     #[serde(default)]
     pub transaction_count: i64,
-    /// Total volume processed by this device, as the sum of net transaction amounts.
+    /// Total volume processed by this device, as the sum of net amounts of approved transactions.
     #[serde(rename = "volumeProcessed")]
     #[serde(default)]
     #[serde(with = "crate::core::number_serializers")]

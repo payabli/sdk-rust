@@ -29,7 +29,7 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-payabli_api = "2.0.22"
+payabli_api = "2.0.23"
 ```
 
 Or install via cargo:

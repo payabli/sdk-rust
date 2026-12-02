@@ -20,6 +20,7 @@
 //! - **Notificationlogs**
 //! - **Device**
 //! - **TapToPay**
+//! - **DeviceOrder**
 //! - **Cloud**
 //! - **LineItem**
 //! - **Businesses**
@@ -61,6 +62,7 @@ pub mod check_capture;
 pub mod cloud;
 pub mod customer;
 pub mod device;
+pub mod device_order;
 pub mod export;
 pub mod funding;
 pub mod ghost_card;
@@ -113,6 +115,7 @@ pub struct ApiClient {
     pub notificationlogs: NotificationlogsClient,
     pub device: DeviceClient,
     pub taptopay: TaptopayClient,
+    pub device_order: DeviceOrderClient,
     pub cloud: CloudClient,
     pub line_item: LineItemClient,
     pub businesses: BusinessesClient,
@@ -163,6 +166,7 @@ impl ApiClient {
             notificationlogs: NotificationlogsClient::new(config.clone())?,
             device: DeviceClient::new(config.clone())?,
             taptopay: TaptopayClient::new(config.clone())?,
+            device_order: DeviceOrderClient::new(config.clone())?,
             cloud: CloudClient::new(config.clone())?,
             line_item: LineItemClient::new(config.clone())?,
             businesses: BusinessesClient::new(config.clone())?,
@@ -205,6 +209,7 @@ pub use check_capture::CheckCaptureClient;
 pub use cloud::CloudClient;
 pub use customer::CustomerClient;
 pub use device::DeviceClient;
+pub use device_order::DeviceOrderClient;
 pub use export::ExportClient;
 pub use funding::FundingClient;
 pub use ghost_card::GhostCardClient;

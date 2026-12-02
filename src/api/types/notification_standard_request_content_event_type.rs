@@ -37,6 +37,9 @@ pub enum NotificationStandardRequestContentEventType {
     Subscriptioncompleted,
     Savedmethodupdated,
     Nocreceived,
+    Deviceorderplaced,
+    Deviceorderpaid,
+    Deviceorderstatuschanged,
     PayoutTransactionVoidedcancelled,
     PayoutTransactionProcessing,
     PayoutTransactionProcessed,
@@ -170,6 +173,9 @@ impl Serialize for NotificationStandardRequestContentEventType {
             Self::Subscriptioncompleted => serializer.serialize_str("subscriptioncompleted"),
             Self::Savedmethodupdated => serializer.serialize_str("savedmethodupdated"),
             Self::Nocreceived => serializer.serialize_str("nocreceived"),
+            Self::Deviceorderplaced => serializer.serialize_str("deviceorderplaced"),
+            Self::Deviceorderpaid => serializer.serialize_str("deviceorderpaid"),
+            Self::Deviceorderstatuschanged => serializer.serialize_str("deviceorderstatuschanged"),
             Self::PayoutTransactionVoidedcancelled => {
                 serializer.serialize_str("payout_transaction_voidedcancelled")
             }
@@ -356,6 +362,9 @@ impl<'de> Deserialize<'de> for NotificationStandardRequestContentEventType {
             "subscriptioncompleted" => Ok(Self::Subscriptioncompleted),
             "savedmethodupdated" => Ok(Self::Savedmethodupdated),
             "nocreceived" => Ok(Self::Nocreceived),
+            "deviceorderplaced" => Ok(Self::Deviceorderplaced),
+            "deviceorderpaid" => Ok(Self::Deviceorderpaid),
+            "deviceorderstatuschanged" => Ok(Self::Deviceorderstatuschanged),
             "payout_transaction_voidedcancelled" => Ok(Self::PayoutTransactionVoidedcancelled),
             "payout_transaction_processing" => Ok(Self::PayoutTransactionProcessing),
             "payout_transaction_processed" => Ok(Self::PayoutTransactionProcessed),
@@ -485,6 +494,9 @@ impl fmt::Display for NotificationStandardRequestContentEventType {
             Self::Subscriptioncompleted => write!(f, "subscriptioncompleted"),
             Self::Savedmethodupdated => write!(f, "savedmethodupdated"),
             Self::Nocreceived => write!(f, "nocreceived"),
+            Self::Deviceorderplaced => write!(f, "deviceorderplaced"),
+            Self::Deviceorderpaid => write!(f, "deviceorderpaid"),
+            Self::Deviceorderstatuschanged => write!(f, "deviceorderstatuschanged"),
             Self::PayoutTransactionVoidedcancelled => {
                 write!(f, "payout_transaction_voidedcancelled")
             }
