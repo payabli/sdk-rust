@@ -20,10 +20,6 @@ pub struct OdpSetup {
     /// Payment processor identifier
     #[serde(skip_serializing_if = "Option::is_none")]
     pub processor: Option<String>,
-    /// Reference ID for the program enabled for ODP issuance
-    #[serde(rename = "issuerNetworkSettingsId")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub issuer_network_settings_id: Option<String>,
 }
 
 impl OdpSetup {
@@ -40,7 +36,6 @@ pub struct OdpSetupBuilder {
     allow_v_card: Option<bool>,
     processing_region: Option<OdpSetupProcessingRegion>,
     processor: Option<String>,
-    issuer_network_settings_id: Option<String>,
 }
 
 impl OdpSetupBuilder {
@@ -69,11 +64,6 @@ impl OdpSetupBuilder {
         self
     }
 
-    pub fn issuer_network_settings_id(mut self, value: impl Into<String>) -> Self {
-        self.issuer_network_settings_id = Some(value.into());
-        self
-    }
-
     /// Consumes the builder and constructs a [`OdpSetup`].
     pub fn build(self) -> Result<OdpSetup, BuildError> {
         Ok(OdpSetup {
@@ -82,7 +72,6 @@ impl OdpSetupBuilder {
             allow_v_card: self.allow_v_card,
             processing_region: self.processing_region,
             processor: self.processor,
-            issuer_network_settings_id: self.issuer_network_settings_id,
         })
     }
 }

@@ -12,7 +12,15 @@ pub enum ApiError {
     #[error("UnauthorizedError: Authentication failed - {message}")]
     UnauthorizedError {
         message: String,
-        auth_type: Option<String>,
+        explanation: Option<String>,
+        todo_action: Option<String>,
+        reference_id: Option<String>,
+        response_code: Option<i64>,
+        page_identifier: Option<String>,
+        room_id: Option<i64>,
+        is_success: Option<bool>,
+        response_text: Option<String>,
+        response_data: Option<UnauthorizedErrorBodyResponseData>,
     },
     #[error("InternalServerError: Internal server error - {message}")]
     InternalServerError {
@@ -120,15 +128,50 @@ impl ApiError {
                                 .and_then(|v| v.as_str())
                                 .unwrap_or("Unknown error")
                                 .to_string(),
-                            auth_type: parsed
-                                .get("authType")
+                            explanation: parsed
+                                .get("explanation")
                                 .and_then(|v| v.as_str().map(|s| s.to_string())),
+                            todo_action: parsed
+                                .get("todoAction")
+                                .and_then(|v| v.as_str().map(|s| s.to_string())),
+                            reference_id: parsed
+                                .get("referenceId")
+                                .and_then(|v| v.as_str().map(|s| s.to_string())),
+                            response_code: parsed
+                                .get("responseCode")
+                                .and_then(|v| serde_json::from_value::<i64>(v.clone()).ok()),
+                            page_identifier: parsed
+                                .get("pageIdentifier")
+                                .and_then(|v| v.as_str().map(|s| s.to_string())),
+                            room_id: parsed
+                                .get("roomId")
+                                .and_then(|v| serde_json::from_value::<i64>(v.clone()).ok()),
+                            is_success: parsed
+                                .get("isSuccess")
+                                .and_then(|v| serde_json::from_value::<bool>(v.clone()).ok()),
+                            response_text: parsed
+                                .get("responseText")
+                                .and_then(|v| v.as_str().map(|s| s.to_string())),
+                            response_data: parsed.get("responseData").and_then(|v| {
+                                serde_json::from_value::<UnauthorizedErrorBodyResponseData>(
+                                    v.clone(),
+                                )
+                                .ok()
+                            }),
                         };
                     }
                 }
                 return Self::UnauthorizedError {
                     message: body.unwrap_or("Unknown error").to_string(),
-                    auth_type: None,
+                    explanation: None,
+                    todo_action: None,
+                    reference_id: None,
+                    response_code: None,
+                    page_identifier: None,
+                    room_id: None,
+                    is_success: None,
+                    response_text: None,
+                    response_data: None,
                 };
             }
             500 => {
