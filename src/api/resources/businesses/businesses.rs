@@ -126,6 +126,15 @@ impl BusinessesClient {
     ///                 merchant_cat_code: Some("5814".to_string()),
     ///                 phone: Some(vec!["3055551212".to_string()]),
     ///                 emails: Some(vec!["ops@example.com".to_string()]),
+    ///                 legal_address: Some(LegalAddress {
+    ///                     address_line_1: "200 Sesame Blvd".to_string(),
+    ///                     address_line_2: Some("Suite 150".to_string()),
+    ///                     city_locality: "New York".to_string(),
+    ///                     state_province: "NY".to_string(),
+    ///                     postal_code: "10001".to_string(),
+    ///                     country: "US".to_string(),
+    ///                     ..Default::default()
+    ///                 }),
     ///                 payment_methods: Some(vec![
     ///                     BusinessPaymentMethod {
     ///                         r#type: Some("bank_account".to_string()),
@@ -307,7 +316,9 @@ impl BusinessesClient {
             .await
     }
 
-    /// Applies a partial update to a business. Send only the fields you want to change.
+    /// Applies a partial update to a business. Send only the fields you want
+    /// to change. To change the business's legal address, send
+    /// `legalAddress` with the parts you want to change.
     ///
     /// # Arguments
     ///
@@ -425,7 +436,14 @@ impl BusinessesClient {
             .await
     }
 
-    /// Lists the addresses on a business. Each address is identified by its `businessAddressReference`.
+    /// Returns the business's legal address and the addresses that belong to
+    /// each of its locations (paypoints). Only locations that have their own
+    /// addresses are listed, oldest first. The response isn't paged.
+    ///
+    /// To change the legal address, use
+    /// [Update a business](/developers/api-reference/businesses/update-a-business)
+    /// with `legalAddress`. To manage one location's addresses, use
+    /// [Replace a paypoint's addresses](/developers/api-reference/paypoints/replace-paypoint-addresses).
     ///
     /// # Arguments
     ///
@@ -474,274 +492,6 @@ impl BusinessesClient {
                 Method::GET,
                 &format!("v2/businesses/{}/addresses", business_reference),
                 None,
-                None,
-                options,
-            )
-            .await
-    }
-
-    /// Adds an address to a business. Returns the new address and its `businessAddressReference`.
-    ///
-    /// # Arguments
-    ///
-    /// * `business_reference` - The business reference (`businessUuid`).
-    /// * `options` - Additional request options such as headers, timeout, etc.
-    ///
-    /// # Returns
-    ///
-    /// JSON response from the API
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// use payabli_api::prelude::*;
-    ///
-    /// #[tokio::main]
-    /// async fn main() {
-    ///     let config = ClientConfig {
-    ///         ..Default::default()
-    ///     };
-    ///     let client = ApiClient::new(config).expect("Failed to build client");
-    ///     client
-    ///         .businesses
-    ///         .create_business_address(
-    ///             &"019fed1a-3d6e-75d3-a81e-cba3874b0a55".to_string(),
-    ///             &CreateBusinessAddressRequest {
-    ///                 r#type: AddressType::Mailing,
-    ///                 location: Some(BusinessAddressLocation::Warehouse),
-    ///                 address_line_1: "202 Warehouse Ln".to_string(),
-    ///                 city_locality: "Austin".to_string(),
-    ///                 state_province: "TX".to_string(),
-    ///                 postal_code: "73302".to_string(),
-    ///                 country: "US".to_string(),
-    ///                 address_line_2: None,
-    ///                 floor: None,
-    ///                 suite_apart_number: None,
-    ///             },
-    ///             None,
-    ///         )
-    ///         .await;
-    /// }
-    /// ```
-    pub async fn create_business_address(
-        &self,
-        business_reference: &str,
-        request: &CreateBusinessAddressRequest,
-        options: Option<RequestOptions>,
-    ) -> Result<BusinessAddressEnvelope, ApiError> {
-        let endpoint_auth_headers = self
-            .http_client
-            .resolve_endpoint_auth_headers(&options, &[&["BearerAuth"] as &[&str]])
-            .await?;
-        let options = {
-            let mut o = options.unwrap_or_default();
-            for (header_key, header_value) in endpoint_auth_headers {
-                o.additional_headers.insert(header_key, header_value);
-            }
-            Some(o)
-        };
-        self.http_client
-            .execute_request(
-                Method::POST,
-                &format!("v2/businesses/{}/addresses", business_reference),
-                Some(serde_json::to_value(request).map_err(ApiError::Serialization)?),
-                None,
-                options,
-            )
-            .await
-    }
-
-    /// Retrieves a single business address by its `businessAddressReference`.
-    ///
-    /// # Arguments
-    ///
-    /// * `business_reference` - The business reference (`businessUuid`).
-    /// * `business_address_reference` - The business address reference.
-    /// * `options` - Additional request options such as headers, timeout, etc.
-    ///
-    /// # Returns
-    ///
-    /// JSON response from the API
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// use payabli_api::prelude::*;
-    ///
-    /// #[tokio::main]
-    /// async fn main() {
-    ///     let config = ClientConfig {
-    ///         ..Default::default()
-    ///     };
-    ///     let client = ApiClient::new(config).expect("Failed to build client");
-    ///     client
-    ///         .businesses
-    ///         .get_business_address(
-    ///             &"019fed1a-3d6e-75d3-a81e-cba3874b0a55".to_string(),
-    ///             &"019fed1a-84a6-7043-a6c0-e8aa2d4bec36".to_string(),
-    ///             None,
-    ///         )
-    ///         .await;
-    /// }
-    /// ```
-    pub async fn get_business_address(
-        &self,
-        business_reference: &str,
-        business_address_reference: &str,
-        options: Option<RequestOptions>,
-    ) -> Result<BusinessAddressEnvelope, ApiError> {
-        let endpoint_auth_headers = self
-            .http_client
-            .resolve_endpoint_auth_headers(&options, &[&["BearerAuth"] as &[&str]])
-            .await?;
-        let options = {
-            let mut o = options.unwrap_or_default();
-            for (header_key, header_value) in endpoint_auth_headers {
-                o.additional_headers.insert(header_key, header_value);
-            }
-            Some(o)
-        };
-        self.http_client
-            .execute_request(
-                Method::GET,
-                &format!(
-                    "v2/businesses/{}/addresses/{}",
-                    business_reference, business_address_reference
-                ),
-                None,
-                None,
-                options,
-            )
-            .await
-    }
-
-    /// Removes an address from a business.
-    ///
-    /// # Arguments
-    ///
-    /// * `business_reference` - The business reference (`businessUuid`).
-    /// * `business_address_reference` - The business address reference.
-    /// * `options` - Additional request options such as headers, timeout, etc.
-    ///
-    /// # Returns
-    ///
-    /// JSON response from the API
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// use payabli_api::prelude::*;
-    ///
-    /// #[tokio::main]
-    /// async fn main() {
-    ///     let config = ClientConfig {
-    ///         ..Default::default()
-    ///     };
-    ///     let client = ApiClient::new(config).expect("Failed to build client");
-    ///     client
-    ///         .businesses
-    ///         .delete_business_address(
-    ///             &"019fed1a-3d6e-75d3-a81e-cba3874b0a55".to_string(),
-    ///             &"019fed1a-67d6-768a-b4cc-29d4299e21d9".to_string(),
-    ///             None,
-    ///         )
-    ///         .await;
-    /// }
-    /// ```
-    pub async fn delete_business_address(
-        &self,
-        business_reference: &str,
-        business_address_reference: &str,
-        options: Option<RequestOptions>,
-    ) -> Result<BusinessAddressDeletedEnvelope, ApiError> {
-        let endpoint_auth_headers = self
-            .http_client
-            .resolve_endpoint_auth_headers(&options, &[&["BearerAuth"] as &[&str]])
-            .await?;
-        let options = {
-            let mut o = options.unwrap_or_default();
-            for (header_key, header_value) in endpoint_auth_headers {
-                o.additional_headers.insert(header_key, header_value);
-            }
-            Some(o)
-        };
-        self.http_client
-            .execute_request(
-                Method::DELETE,
-                &format!(
-                    "v2/businesses/{}/addresses/{}",
-                    business_reference, business_address_reference
-                ),
-                None,
-                None,
-                options,
-            )
-            .await
-    }
-
-    /// Applies a partial update to a business address. Send only the fields you want to change; omitted fields are kept.
-    ///
-    /// # Arguments
-    ///
-    /// * `business_reference` - The business reference (`businessUuid`).
-    /// * `business_address_reference` - The business address reference.
-    /// * `options` - Additional request options such as headers, timeout, etc.
-    ///
-    /// # Returns
-    ///
-    /// JSON response from the API
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// use payabli_api::prelude::*;
-    ///
-    /// #[tokio::main]
-    /// async fn main() {
-    ///     let config = ClientConfig {
-    ///         ..Default::default()
-    ///     };
-    ///     let client = ApiClient::new(config).expect("Failed to build client");
-    ///     client
-    ///         .businesses
-    ///         .update_business_address(
-    ///             &"019fed1a-3d6e-75d3-a81e-cba3874b0a55".to_string(),
-    ///             &"019fed1a-67d6-768a-b4cc-29d4299e21d9".to_string(),
-    ///             &UpdateBusinessAddressRequest {
-    ///                 r#type: Some(AddressType::Billing),
-    ///                 ..Default::default()
-    ///             },
-    ///             None,
-    ///         )
-    ///         .await;
-    /// }
-    /// ```
-    pub async fn update_business_address(
-        &self,
-        business_reference: &str,
-        business_address_reference: &str,
-        request: &UpdateBusinessAddressRequest,
-        options: Option<RequestOptions>,
-    ) -> Result<BusinessAddressEnvelope, ApiError> {
-        let endpoint_auth_headers = self
-            .http_client
-            .resolve_endpoint_auth_headers(&options, &[&["BearerAuth"] as &[&str]])
-            .await?;
-        let options = {
-            let mut o = options.unwrap_or_default();
-            for (header_key, header_value) in endpoint_auth_headers {
-                o.additional_headers.insert(header_key, header_value);
-            }
-            Some(o)
-        };
-        self.http_client
-            .execute_request(
-                Method::PATCH,
-                &format!(
-                    "v2/businesses/{}/addresses/{}",
-                    business_reference, business_address_reference
-                ),
-                Some(serde_json::to_value(request).map_err(ApiError::Serialization)?),
                 None,
                 options,
             )

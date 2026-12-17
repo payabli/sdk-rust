@@ -1,43 +1,41 @@
 pub use crate::prelude::*;
 
-/// A business address, returned by the address endpoints.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+/// An address as Payabli returns it.
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq, Hash)]
 pub struct BusinessAddressResponse {
-    /// Hypermedia links for the business address resource.
-    #[serde(rename = "_links")]
-    #[serde(default)]
-    pub links: BusinessAddressLinks,
-    /// The reference of the business-to-address link, used to read and manage the address. Valid only under its own business.
+    /// The reference of the business's address. `null` on a location's own address.
     #[serde(rename = "businessAddressReference")]
-    #[serde(default)]
-    pub business_address_reference: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub business_address_reference: Option<String>,
     /// The address role.
-    pub r#type: AddressType,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#type: Option<AddressType>,
     /// The physical use of the address.
-    pub location: BusinessAddressLocation,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub location: Option<BusinessAddressLocation>,
     /// The first line of the street address.
     #[serde(rename = "addressLine1")]
-    #[serde(default)]
-    pub address_line_1: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub address_line_1: Option<String>,
     /// The second line of the street address.
     #[serde(rename = "addressLine2")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub address_line_2: Option<String>,
     /// The city or locality.
     #[serde(rename = "cityLocality")]
-    #[serde(default)]
-    pub city_locality: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub city_locality: Option<String>,
     /// The state or province.
     #[serde(rename = "stateProvince")]
-    #[serde(default)]
-    pub state_province: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state_province: Option<String>,
     /// The postal or ZIP code.
     #[serde(rename = "postalCode")]
-    #[serde(default)]
-    pub postal_code: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub postal_code: Option<String>,
     /// The two-character ISO country code.
-    #[serde(default)]
-    pub country: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
     /// The floor, if applicable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub floor: Option<String>,
@@ -56,7 +54,6 @@ impl BusinessAddressResponse {
 #[derive(Clone, PartialEq, Default, Debug)]
 #[non_exhaustive]
 pub struct BusinessAddressResponseBuilder {
-    links: Option<BusinessAddressLinks>,
     business_address_reference: Option<String>,
     r#type: Option<AddressType>,
     location: Option<BusinessAddressLocation>,
@@ -71,11 +68,6 @@ pub struct BusinessAddressResponseBuilder {
 }
 
 impl BusinessAddressResponseBuilder {
-    pub fn links(mut self, value: BusinessAddressLinks) -> Self {
-        self.links = Some(value);
-        self
-    }
-
     pub fn business_address_reference(mut self, value: impl Into<String>) -> Self {
         self.business_address_reference = Some(value.into());
         self
@@ -132,46 +124,17 @@ impl BusinessAddressResponseBuilder {
     }
 
     /// Consumes the builder and constructs a [`BusinessAddressResponse`].
-    /// This method will fail if any of the following fields are not set:
-    /// - [`links`](BusinessAddressResponseBuilder::links)
-    /// - [`business_address_reference`](BusinessAddressResponseBuilder::business_address_reference)
-    /// - [`r#type`](BusinessAddressResponseBuilder::r#type)
-    /// - [`location`](BusinessAddressResponseBuilder::location)
-    /// - [`address_line_1`](BusinessAddressResponseBuilder::address_line_1)
-    /// - [`city_locality`](BusinessAddressResponseBuilder::city_locality)
-    /// - [`state_province`](BusinessAddressResponseBuilder::state_province)
-    /// - [`postal_code`](BusinessAddressResponseBuilder::postal_code)
-    /// - [`country`](BusinessAddressResponseBuilder::country)
     pub fn build(self) -> Result<BusinessAddressResponse, BuildError> {
         Ok(BusinessAddressResponse {
-            links: self
-                .links
-                .ok_or_else(|| BuildError::missing_field("links"))?,
-            business_address_reference: self
-                .business_address_reference
-                .ok_or_else(|| BuildError::missing_field("business_address_reference"))?,
-            r#type: self
-                .r#type
-                .ok_or_else(|| BuildError::missing_field("r#type"))?,
-            location: self
-                .location
-                .ok_or_else(|| BuildError::missing_field("location"))?,
-            address_line_1: self
-                .address_line_1
-                .ok_or_else(|| BuildError::missing_field("address_line_1"))?,
+            business_address_reference: self.business_address_reference,
+            r#type: self.r#type,
+            location: self.location,
+            address_line_1: self.address_line_1,
             address_line_2: self.address_line_2,
-            city_locality: self
-                .city_locality
-                .ok_or_else(|| BuildError::missing_field("city_locality"))?,
-            state_province: self
-                .state_province
-                .ok_or_else(|| BuildError::missing_field("state_province"))?,
-            postal_code: self
-                .postal_code
-                .ok_or_else(|| BuildError::missing_field("postal_code"))?,
-            country: self
-                .country
-                .ok_or_else(|| BuildError::missing_field("country"))?,
+            city_locality: self.city_locality,
+            state_province: self.state_province,
+            postal_code: self.postal_code,
+            country: self.country,
             floor: self.floor,
             suite_apart_number: self.suite_apart_number,
         })

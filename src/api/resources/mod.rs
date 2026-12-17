@@ -7,6 +7,7 @@
 //! - **CheckCapture**
 //! - **MoneyIn**
 //! - **Token**
+//! - **Session**
 //! - **Subscription**
 //! - **Invoice**
 //! - **PaymentLink**
@@ -86,6 +87,7 @@ pub mod paypoint;
 pub mod paypoints;
 pub mod people;
 pub mod query;
+pub mod session;
 pub mod statistic;
 pub mod subscription;
 pub mod taptopay;
@@ -102,6 +104,7 @@ pub struct ApiClient {
     pub check_capture: CheckCaptureClient,
     pub money_in: MoneyInClient,
     pub token: TokenClient,
+    pub session: SessionClient,
     pub subscription: SubscriptionClient,
     pub invoice: InvoiceClient,
     pub payment_link: PaymentLinkClient,
@@ -153,6 +156,7 @@ impl ApiClient {
             check_capture: CheckCaptureClient::new(config.clone())?,
             money_in: MoneyInClient::new(config.clone())?,
             token: TokenClient::new(config.clone())?,
+            session: SessionClient::new(config.clone())?,
             subscription: SubscriptionClient::new(config.clone())?,
             invoice: InvoiceClient::new(config.clone())?,
             payment_link: PaymentLinkClient::new(config.clone())?,
@@ -233,6 +237,7 @@ pub use paypoint::PaypointClient;
 pub use paypoints::PaypointsClient;
 pub use people::PeopleClient;
 pub use query::QueryClient;
+pub use session::SessionClient;
 pub use statistic::StatisticClient;
 pub use subscription::SubscriptionClient;
 pub use taptopay::TaptopayClient;

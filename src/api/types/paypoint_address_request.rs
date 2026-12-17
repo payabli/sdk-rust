@@ -1,9 +1,12 @@
 pub use crate::prelude::*;
 
+/// One of a location's own addresses. Each address must be complete:
+/// `type`, `addressLine1`, `cityLocality`, `stateProvince`, `postalCode`,
+/// and `country` are required.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
-pub struct CreateBusinessAddressRequest {
-    /// The address role.
-    pub r#type: AddressType,
+pub struct PaypointAddressRequest {
+    /// The address role. A location can have at most one address of each type.
+    pub r#type: PaypointAddressType,
     /// The physical use of the address.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub location: Option<BusinessAddressLocation>,
@@ -27,7 +30,7 @@ pub struct CreateBusinessAddressRequest {
     #[serde(rename = "postalCode")]
     #[serde(default)]
     pub postal_code: String,
-    /// The two-character ISO country code.
+    /// The two-character ISO country code, such as `US`.
     #[serde(default)]
     pub country: String,
     /// The floor, if applicable.
@@ -39,16 +42,16 @@ pub struct CreateBusinessAddressRequest {
     pub suite_apart_number: Option<String>,
 }
 
-impl CreateBusinessAddressRequest {
-    pub fn builder() -> CreateBusinessAddressRequestBuilder {
-        <CreateBusinessAddressRequestBuilder as Default>::default()
+impl PaypointAddressRequest {
+    pub fn builder() -> PaypointAddressRequestBuilder {
+        <PaypointAddressRequestBuilder as Default>::default()
     }
 }
 
 #[derive(Clone, PartialEq, Default, Debug)]
 #[non_exhaustive]
-pub struct CreateBusinessAddressRequestBuilder {
-    r#type: Option<AddressType>,
+pub struct PaypointAddressRequestBuilder {
+    r#type: Option<PaypointAddressType>,
     location: Option<BusinessAddressLocation>,
     address_line_1: Option<String>,
     address_line_2: Option<String>,
@@ -60,8 +63,8 @@ pub struct CreateBusinessAddressRequestBuilder {
     suite_apart_number: Option<String>,
 }
 
-impl CreateBusinessAddressRequestBuilder {
-    pub fn r#type(mut self, value: AddressType) -> Self {
+impl PaypointAddressRequestBuilder {
+    pub fn r#type(mut self, value: PaypointAddressType) -> Self {
         self.r#type = Some(value);
         self
     }
@@ -111,16 +114,16 @@ impl CreateBusinessAddressRequestBuilder {
         self
     }
 
-    /// Consumes the builder and constructs a [`CreateBusinessAddressRequest`].
+    /// Consumes the builder and constructs a [`PaypointAddressRequest`].
     /// This method will fail if any of the following fields are not set:
-    /// - [`r#type`](CreateBusinessAddressRequestBuilder::r#type)
-    /// - [`address_line_1`](CreateBusinessAddressRequestBuilder::address_line_1)
-    /// - [`city_locality`](CreateBusinessAddressRequestBuilder::city_locality)
-    /// - [`state_province`](CreateBusinessAddressRequestBuilder::state_province)
-    /// - [`postal_code`](CreateBusinessAddressRequestBuilder::postal_code)
-    /// - [`country`](CreateBusinessAddressRequestBuilder::country)
-    pub fn build(self) -> Result<CreateBusinessAddressRequest, BuildError> {
-        Ok(CreateBusinessAddressRequest {
+    /// - [`r#type`](PaypointAddressRequestBuilder::r#type)
+    /// - [`address_line_1`](PaypointAddressRequestBuilder::address_line_1)
+    /// - [`city_locality`](PaypointAddressRequestBuilder::city_locality)
+    /// - [`state_province`](PaypointAddressRequestBuilder::state_province)
+    /// - [`postal_code`](PaypointAddressRequestBuilder::postal_code)
+    /// - [`country`](PaypointAddressRequestBuilder::country)
+    pub fn build(self) -> Result<PaypointAddressRequest, BuildError> {
+        Ok(PaypointAddressRequest {
             r#type: self
                 .r#type
                 .ok_or_else(|| BuildError::missing_field("r#type"))?,

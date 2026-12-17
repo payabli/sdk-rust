@@ -30,6 +30,7 @@ impl MoneyOutClient {
     /// * `same_day_ach` - When `true`, Payabli authorizes the payout for same-day ACH processing instead of standard ACH. Same-day ACH must be enabled for the paypoint, otherwise the authorization fails with a `400` response and `responseCode` `3492`. Only ACH payouts honor this flag. Wire and RTP payouts ignore it.
     ///
     /// Same-day ACH has a daily cutoff. Capture the transaction before the cutoff, or pass `autoConvertSameDayAch` with a value of `true` when you capture it.
+    /// * `update_vendor_payment_method` - When `true`, Payabli sets the vendor's preferred payment method (`PaymentMethod`) to the method used in this payout. It doesn't change the vendor's default stored method.
     /// * `options` - Additional request options such as headers, timeout, etc.
     ///
     /// # Returns
@@ -77,6 +78,7 @@ impl MoneyOutClient {
     ///                 allow_duplicated_bills: None,
     ///                 do_not_create_bills: None,
     ///                 same_day_ach: None,
+    ///                 update_vendor_payment_method: None,
     ///             },
     ///             None,
     ///         )
@@ -114,6 +116,10 @@ impl MoneyOutClient {
                     )
                     .bool("doNotCreateBills", request.do_not_create_bills.clone())
                     .bool("sameDayACH", request.same_day_ach.clone())
+                    .bool(
+                        "updateVendorPaymentMethod",
+                        request.update_vendor_payment_method.clone(),
+                    )
                     .build(),
                 options,
             )
@@ -454,7 +460,7 @@ impl MoneyOutClient {
     /// Because this endpoint captures immediately, pass `autoConvertSameDayAch` with a value of `true` to fall back to standard ACH if the capture runs after the same-day ACH cutoff.
     /// * `do_not_create_bills` - When `true`, Payabli won't automatically create a bill for this payout transaction.
     /// * `allow_duplicated_bills` - When `true`, the payout bypasses the requirement for unique bills, identified by vendor invoice number. This allows you to make more than one payout for a bill, like a split payment.
-    /// * `update_vendor_payment_method` - When `true`, Payabli updates the vendor's stored default payment method to the method used in this payout.
+    /// * `update_vendor_payment_method` - When `true`, Payabli sets the vendor's preferred payment method (`PaymentMethod`) to the method used in this payout. It doesn't change the vendor's default stored method.
     /// * `auto_convert_same_day_ach` - Controls what happens to a payout authorized with `sameDayACH` set to `true` when the capture runs after the same-day ACH cutoff. When `true`, Payabli converts the payout to a standard ACH payment and captures it. When `false`, the capture is declined.
     ///
     /// This parameter has no effect on payouts that weren't authorized for same-day ACH.
@@ -885,7 +891,7 @@ impl MoneyOutClient {
     ///
     /// | Value | Status | Description |
     /// |-------|--------|-------------|
-    /// | `0` | Cancelled/Voided | Cancels the check transaction. Reverts associated bills to their previous state (Approved or Active), creates "Cancelled" events, and sends a `payout_transaction_voidedcancelled` notification if the notification is enabled. |
+    /// | `0` | Cancelled/Voided | Cancels the check transaction. Reverts associated bills to their previous state (Approved or Active), creates a "Cancelled" event, or a "Cancelled - stop payment" event when Payabli places a stop payment on the check, and sends a `payout_transaction_voidedcancelled` notification if the notification is enabled. |
     /// | `5` | Paid | Marks the check transaction as paid. Updates associated bills to "Paid" status, creates "Paid" events, and sends a `payout_transaction_paid` notification if the notification is enabled. |
     ///
     /// # Arguments
@@ -1018,7 +1024,7 @@ impl MoneyOutClient {
 
     /// Reissues a payout transaction with a new payment method. This creates a new transaction linked to the original and marks the original transaction as reissued.
     ///
-    /// The original transaction must be in **Processing** or **Processed** status. An ACH payout with a **Returned** status can also be reissued. The payment method in the request body is used directly. The endpoint doesn't fall back to vendor-managed payment methods.
+    /// Whether the original transaction can be reissued depends on its payment method: an ACH payout only after it's **Returned**, a check only when **Processed**, and a virtual card only when **Processing** or **Processed** and the vendor hasn't used the card. Wire and RTP payouts can't be reissued. Check that the payout's `allowedActions` includes `reissue` before calling this endpoint. The payment method in the request body is used directly. The endpoint doesn't fall back to vendor-managed payment methods.
     ///
     /// The new transaction goes through the standard authorize-and-capture flow automatically. Both the original and new transactions are linked through their event histories for audit purposes.
     ///

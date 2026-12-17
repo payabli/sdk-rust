@@ -40,6 +40,13 @@ pub struct PaypointWritableFields {
     #[serde(rename = "customData")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_data: Option<HashMap<String, serde_json::Value>>,
+    /// The location's own addresses, such as the `physical` address where it
+    /// operates. Same shape and rules as
+    /// [Replace a paypoint's addresses](/developers/api-reference/paypoints/replace-paypoint-addresses).
+    /// A location without its own `physical` address uses the business's
+    /// legal address.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub addresses: Option<Vec<PaypointAddressRequest>>,
 }
 
 impl PaypointWritableFields {
@@ -61,6 +68,7 @@ pub struct PaypointWritableFieldsBuilder {
     timezone: Option<String>,
     external_id: Option<String>,
     custom_data: Option<HashMap<String, serde_json::Value>>,
+    addresses: Option<Vec<PaypointAddressRequest>>,
 }
 
 impl PaypointWritableFieldsBuilder {
@@ -114,6 +122,11 @@ impl PaypointWritableFieldsBuilder {
         self
     }
 
+    pub fn addresses(mut self, value: Vec<PaypointAddressRequest>) -> Self {
+        self.addresses = Some(value);
+        self
+    }
+
     /// Consumes the builder and constructs a [`PaypointWritableFields`].
     /// This method will fail if any of the following fields are not set:
     /// - [`doing_business_as`](PaypointWritableFieldsBuilder::doing_business_as)
@@ -131,6 +144,7 @@ impl PaypointWritableFieldsBuilder {
             timezone: self.timezone,
             external_id: self.external_id,
             custom_data: self.custom_data,
+            addresses: self.addresses,
         })
     }
 }

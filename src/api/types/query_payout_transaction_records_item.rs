@@ -109,7 +109,7 @@ pub struct QueryPayoutTransactionRecordsItem {
     #[serde(rename = "CheckNumber")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub check_number: Option<String>,
-    /// Object referencing paper check image.
+    /// Object referencing the paper check image. `furl` is a Payabli-hosted link to the image. Downloading it requires an authenticated request from a caller with access to the payout's paypoint. You can also retrieve the image with [Get payout check image](/developers/api-reference/moneyout/get-payout-check-image) using `filename`.
     #[serde(rename = "CheckData")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub check_data: Option<FileContent>,

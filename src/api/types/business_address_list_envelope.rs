@@ -13,9 +13,9 @@ pub struct BusinessAddressListEnvelope {
     #[serde(rename = "traceId")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trace_id: Option<String>,
-    /// The business's addresses.
+    /// The business's legal address and its locations' own addresses.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub data: Option<Vec<BusinessAddressResponse>>,
+    pub data: Option<BusinessAddressesResponse>,
 }
 
 impl BusinessAddressListEnvelope {
@@ -30,7 +30,7 @@ pub struct BusinessAddressListEnvelopeBuilder {
     success: Option<bool>,
     message: Option<String>,
     trace_id: Option<String>,
-    data: Option<Vec<BusinessAddressResponse>>,
+    data: Option<BusinessAddressesResponse>,
 }
 
 impl BusinessAddressListEnvelopeBuilder {
@@ -49,7 +49,7 @@ impl BusinessAddressListEnvelopeBuilder {
         self
     }
 
-    pub fn data(mut self, value: Vec<BusinessAddressResponse>) -> Self {
+    pub fn data(mut self, value: BusinessAddressesResponse) -> Self {
         self.data = Some(value);
         self
     }

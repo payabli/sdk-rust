@@ -17,7 +17,7 @@ pub struct PayoutRequest {
     #[serde(rename = "allowDuplicatedBills")]
     #[serde(skip)]
     pub allow_duplicated_bills: Option<bool>,
-    /// When `true`, Payabli updates the vendor's stored default payment method to the method used in this payout.
+    /// When `true`, Payabli sets the vendor's preferred payment method (`PaymentMethod`) to the method used in this payout. It doesn't change the vendor's default stored method.
     #[serde(rename = "updateVendorPaymentMethod")]
     #[serde(skip)]
     pub update_vendor_payment_method: Option<bool>,

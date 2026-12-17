@@ -13,7 +13,7 @@ impl SubscriptionClient {
         })
     }
 
-    /// Retrieves a single subscription's details.
+    /// Retrieves a single subscription's details. With a public API token or a temporary token, personal fields return `null`. See [API tokens](/developers/api-tokens#personal-data-and-public-or-temporary-tokens).
     ///
     /// # Arguments
     ///
@@ -69,6 +69,8 @@ impl SubscriptionClient {
     }
 
     /// Updates a subscription's details.
+    ///
+    /// Any update that doesn't send `setPause: true` resumes a paused subscription. When you resume a subscription without `scheduleDetails` and its `NextDate` is today or earlier, Payabli moves `NextDate` forward by whole cycles until it's after today (UTC), and doesn't charge the skipped cycles. See [Resume a subscription](/guides/pay-in-developer-subscriptions-manage#resume-a-subscription) for details.
     ///
     /// # Arguments
     ///

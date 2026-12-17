@@ -1,37 +1,40 @@
 pub use crate::prelude::*;
 
-/// An address sent when creating a business. `country` is required.
+/// The business's legal address. A business has one address, its legal
+/// address, so this object has no `type`. When you send it,
+/// `addressLine1`, `cityLocality`, `stateProvince`, `postalCode`, and
+/// `country` are required. The card processor registers the business at
+/// this address. A location's own addresses, such as its physical or
+/// mailing address, belong to its paypoint. See
+/// [Replace a paypoint's addresses](/developers/api-reference/paypoints/replace-paypoint-addresses).
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq, Hash)]
-pub struct BusinessAddressCreate {
-    /// The two-character ISO country code.
-    #[serde(default)]
-    pub country: String,
-    /// The address role.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub r#type: Option<AddressType>,
-    /// The physical use of the address. Defaults to `other`.
+pub struct LegalAddress {
+    /// The physical use of the address.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub location: Option<BusinessAddressLocation>,
     /// The first line of the street address.
     #[serde(rename = "addressLine1")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub address_line_1: Option<String>,
+    #[serde(default)]
+    pub address_line_1: String,
     /// The second line of the street address.
     #[serde(rename = "addressLine2")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub address_line_2: Option<String>,
     /// The city or locality.
     #[serde(rename = "cityLocality")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub city_locality: Option<String>,
+    #[serde(default)]
+    pub city_locality: String,
     /// The state or province.
     #[serde(rename = "stateProvince")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub state_province: Option<String>,
+    #[serde(default)]
+    pub state_province: String,
     /// The postal or ZIP code.
     #[serde(rename = "postalCode")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub postal_code: Option<String>,
+    #[serde(default)]
+    pub postal_code: String,
+    /// The two-character ISO country code, such as `US`.
+    #[serde(default)]
+    pub country: String,
     /// The floor, if applicable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub floor: Option<String>,
@@ -41,38 +44,27 @@ pub struct BusinessAddressCreate {
     pub suite_apart_number: Option<String>,
 }
 
-impl BusinessAddressCreate {
-    pub fn builder() -> BusinessAddressCreateBuilder {
-        <BusinessAddressCreateBuilder as Default>::default()
+impl LegalAddress {
+    pub fn builder() -> LegalAddressBuilder {
+        <LegalAddressBuilder as Default>::default()
     }
 }
 
 #[derive(Clone, PartialEq, Default, Debug)]
 #[non_exhaustive]
-pub struct BusinessAddressCreateBuilder {
-    country: Option<String>,
-    r#type: Option<AddressType>,
+pub struct LegalAddressBuilder {
     location: Option<BusinessAddressLocation>,
     address_line_1: Option<String>,
     address_line_2: Option<String>,
     city_locality: Option<String>,
     state_province: Option<String>,
     postal_code: Option<String>,
+    country: Option<String>,
     floor: Option<String>,
     suite_apart_number: Option<String>,
 }
 
-impl BusinessAddressCreateBuilder {
-    pub fn country(mut self, value: impl Into<String>) -> Self {
-        self.country = Some(value.into());
-        self
-    }
-
-    pub fn r#type(mut self, value: AddressType) -> Self {
-        self.r#type = Some(value);
-        self
-    }
-
+impl LegalAddressBuilder {
     pub fn location(mut self, value: BusinessAddressLocation) -> Self {
         self.location = Some(value);
         self
@@ -103,6 +95,11 @@ impl BusinessAddressCreateBuilder {
         self
     }
 
+    pub fn country(mut self, value: impl Into<String>) -> Self {
+        self.country = Some(value.into());
+        self
+    }
+
     pub fn floor(mut self, value: impl Into<String>) -> Self {
         self.floor = Some(value.into());
         self
@@ -113,21 +110,32 @@ impl BusinessAddressCreateBuilder {
         self
     }
 
-    /// Consumes the builder and constructs a [`BusinessAddressCreate`].
+    /// Consumes the builder and constructs a [`LegalAddress`].
     /// This method will fail if any of the following fields are not set:
-    /// - [`country`](BusinessAddressCreateBuilder::country)
-    pub fn build(self) -> Result<BusinessAddressCreate, BuildError> {
-        Ok(BusinessAddressCreate {
+    /// - [`address_line_1`](LegalAddressBuilder::address_line_1)
+    /// - [`city_locality`](LegalAddressBuilder::city_locality)
+    /// - [`state_province`](LegalAddressBuilder::state_province)
+    /// - [`postal_code`](LegalAddressBuilder::postal_code)
+    /// - [`country`](LegalAddressBuilder::country)
+    pub fn build(self) -> Result<LegalAddress, BuildError> {
+        Ok(LegalAddress {
+            location: self.location,
+            address_line_1: self
+                .address_line_1
+                .ok_or_else(|| BuildError::missing_field("address_line_1"))?,
+            address_line_2: self.address_line_2,
+            city_locality: self
+                .city_locality
+                .ok_or_else(|| BuildError::missing_field("city_locality"))?,
+            state_province: self
+                .state_province
+                .ok_or_else(|| BuildError::missing_field("state_province"))?,
+            postal_code: self
+                .postal_code
+                .ok_or_else(|| BuildError::missing_field("postal_code"))?,
             country: self
                 .country
                 .ok_or_else(|| BuildError::missing_field("country"))?,
-            r#type: self.r#type,
-            location: self.location,
-            address_line_1: self.address_line_1,
-            address_line_2: self.address_line_2,
-            city_locality: self.city_locality,
-            state_province: self.state_province,
-            postal_code: self.postal_code,
             floor: self.floor,
             suite_apart_number: self.suite_apart_number,
         })

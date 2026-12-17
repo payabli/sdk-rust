@@ -19,7 +19,7 @@ pub use resources::{
     LineItemClient, ManagementClient, MoneyInClient, MoneyOutClient, NotificationClient,
     NotificationlogsClient, OcrClient, OrganizationClient, OrganizationsClient, PaymentLinkClient,
     PaymentMethodDomainClient, PaymentMethodsClient, PayoutSubscriptionClient, PaypointClient,
-    PaypointsClient, PeopleClient, QueryClient, StatisticClient, SubscriptionClient,
+    PaypointsClient, PeopleClient, QueryClient, SessionClient, StatisticClient, SubscriptionClient,
     TaptopayClient, TemplatesClient, TokenClient, TokenStorageClient, UserClient, VendorClient,
     WalletClient,
 };

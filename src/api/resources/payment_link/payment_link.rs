@@ -204,11 +204,23 @@ impl PaymentLinkClient {
 
     /// Generates a payment link for a bill from the bill ID. The vendor receives a secure page where they can select their preferred payment method (ACH, virtual card, or check) and complete the payment.
     ///
+    /// You can't generate a payment link for a recurring bill (`mode` is `1`), because its autopay pays it. The request returns `400`.
+    ///
     /// # Arguments
     ///
     /// * `bill_id` - The Payabli ID for the bill.
     /// * `amount_fixed` - Indicates whether customer can modify the payment amount. A value of `true` means the amount isn't modifiable, a value `false` means the payor can modify the amount to pay.
     /// * `mail_2` - List of recipient email addresses. When there is more than one, separate them by a semicolon (;).
+    /// * `expiration_date` - The date the payment link expires, in `YYYY-MM-DD` format. It must be
+    /// after today (UTC), or the request fails with `Expiration date must be
+    /// in the future.` The link expires at the start of that day, so a vendor can
+    /// use it through the day before. To keep a link open through a given
+    /// day, set `expirationDate` to the day after.
+    ///
+    /// If you leave it out and Payabli emails the link, Payabli sets the
+    /// link to expire 30 days after the send. If
+    /// you leave it out and Payabli never emails the link, the link doesn't
+    /// expire.
     /// * `options` - Additional request options such as headers, timeout, etc.
     ///
     /// # Returns
@@ -304,6 +316,7 @@ impl PaymentLinkClient {
     ///                     ..Default::default()
     ///                 },
     ///                 amount_fixed: None,
+    ///                 expiration_date: None,
     ///             },
     ///             None,
     ///         )
@@ -338,13 +351,20 @@ impl PaymentLinkClient {
                 QueryBuilder::new()
                     .bool("amountFixed", request.amount_fixed.clone())
                     .string("mail2", request.mail_2.clone())
+                    .string("expirationDate", request.expiration_date.clone())
                     .build(),
                 options,
             )
             .await
     }
 
-    /// Deletes a payment link by ID.
+    /// Deletes a payment link by ID. Deleting is permanent.
+    ///
+    /// For a vendor payment link, deleting it also removes the link from its
+    /// bill, if the bill is still active or approved, so you can create a new
+    /// payment link for that bill. Sending `status: Deleted` to
+    /// `PATCH /PaymentLink/out/{paylinkId}` does the same thing. To stop a
+    /// vendor payment link but keep it on the bill, cancel it instead.
     ///
     /// # Arguments
     ///
@@ -619,6 +639,19 @@ impl PaymentLinkClient {
     /// limit, and only sends that go out count toward it. Further sends
     /// return `429 Too Many Requests` until the 24-hour window ends.
     ///
+    /// For a vendor payment link:
+    ///
+    /// - Payabli doesn't resend a link automatically. The link is emailed
+    /// only when you create it with `mail2` or call this endpoint.
+    /// `POST /PaymentLink/push/{payLinkId}` doesn't accept vendor payment
+    /// links.
+    /// - You can't send an expired link. The request fails with `Payment
+    /// link is expired`. Reactivate the link with a new `expirationDate`
+    /// through `PATCH /PaymentLink/out/{paylinkId}`, then send it.
+    /// - If the link has no expiration date, sending it sets the link to
+    /// expire 30 days after the send. Sending
+    /// doesn't change an expiration date that's still in the future.
+    ///
     /// # Arguments
     ///
     /// * `pay_link_id` - ID for the payment link.
@@ -769,6 +802,8 @@ impl PaymentLinkClient {
 
     /// Generates a vendor payment link for a specific bill lot number. This allows you to pay all bills with the same lot number for a vendor with a single payment link.
     ///
+    /// The link leaves out recurring bills (`mode` is `1`), because their autopays pay them.
+    ///
     /// # Arguments
     ///
     /// * `lot_number` - Lot number of the bills to pay. All bills with this lot number will be included.
@@ -776,6 +811,16 @@ impl PaymentLinkClient {
     /// * `vendor_number` - The vendor number for the vendor being paid with this payment link.
     /// * `mail_2` - List of recipient email addresses. When there is more than one, separate them by a semicolon (;).
     /// * `amount_fixed` - Indicates whether customer can modify the payment amount. A value of `true` means the amount isn't modifiable, a value `false` means the payor can modify the amount to pay.
+    /// * `expiration_date` - The date the payment link expires, in `YYYY-MM-DD` format. It must be
+    /// after today (UTC), or the request fails with `Expiration date must be
+    /// in the future.` The link expires at the start of that day, so a vendor can
+    /// use it through the day before. To keep a link open through a given
+    /// day, set `expirationDate` to the day after.
+    ///
+    /// If you leave it out and Payabli emails the link, Payabli sets the
+    /// link to expire 30 days after the send. If
+    /// you leave it out and Payabli never emails the link, the link doesn't
+    /// expire.
     /// * `options` - Additional request options such as headers, timeout, etc.
     ///
     /// # Returns
@@ -873,6 +918,7 @@ impl PaymentLinkClient {
     ///                     }),
     ///                     ..Default::default()
     ///                 },
+    ///                 expiration_date: None,
     ///             },
     ///             None,
     ///         )
@@ -909,13 +955,203 @@ impl PaymentLinkClient {
                     .string("vendorNumber", request.vendor_number.clone())
                     .string("mail2", request.mail_2.clone())
                     .string("amountFixed", request.amount_fixed.clone())
+                    .string("expirationDate", request.expiration_date.clone())
                     .build(),
                 options,
             )
             .await
     }
 
-    /// Partially updates a Pay Out payment link's content, expiration date, and/or status. Use this to modify the payment page configuration, extend or change the expiration, or cancel a link. Updating the expiration date of an expired link reactivates it to Active status.
+    /// Generates one vendor payment link that pays 2 to 50 bills from the
+    /// same vendor in one paypoint. The link amount is the sum of the bills'
+    /// net amounts, and the vendor page lists the bills by due date.
+    ///
+    /// Every bill must be Active or Approved, have a net amount above 0, and
+    /// not already be covered by another active vendor link. Recurring bills
+    /// can't be part of a vendor link, and the vendor must be active. A bill
+    /// whose earlier vendor link has the Expired status can be included.
+    ///
+    /// The request stops at the first rule a bill fails and returns HTTP
+    /// `400`. Fewer than 2 or more than 50 distinct bill IDs, a recurring
+    /// bill, and bills from different vendors return response code `0`. A
+    /// bill that doesn't exist in the paypoint or isn't Active or Approved
+    /// returns `3410`, an inactive vendor returns `3409`, and a bill already
+    /// on another active link returns `3413`. The reason is in
+    /// `responseData.explanation`.
+    ///
+    /// Payabli checks the bills again each time the link is opened or sent.
+    /// If a bill was deleted or changed its status, amount, or vendor, moved
+    /// to another vendor link, or became a recurring bill, both fail with
+    /// response code `3411`. Undoing the change makes the link work again.
+    /// Otherwise, delete the link and generate a new one.
+    ///
+    /// # Arguments
+    ///
+    /// * `entry_point` - The entity's entrypoint identifier. [Learn more](/developers/api-reference/api-overview#entrypoint-vs-entry)
+    /// * `bill_ids` - The Payabli IDs of the bills to pay, from 2 to 50. Repeat the
+    /// parameter for each bill, for example `?billIds=54323&billIds=54324`.
+    /// Duplicate IDs are removed before the bills are counted.
+    /// * `mail_2` - List of recipient email addresses. When there is more than one, separate them by a semicolon (;).
+    /// * `amount_fixed` - Indicates whether customer can modify the payment amount. A value of `true` means the amount isn't modifiable, a value `false` means the payor can modify the amount to pay.
+    /// * `expiration_date` - The date the payment link expires, in `YYYY-MM-DD` format. It must be
+    /// after today (UTC), or the request fails with `Expiration date must be
+    /// in the future.` The link expires at the start of that day, so a vendor can
+    /// use it through the day before. To keep a link open through a given
+    /// day, set `expirationDate` to the day after.
+    ///
+    /// If you leave it out and Payabli emails the link, Payabli sets the
+    /// link to expire 30 days after the send. If
+    /// you leave it out and Payabli never emails the link, the link doesn't
+    /// expire.
+    /// * `options` - Additional request options such as headers, timeout, etc.
+    ///
+    /// # Returns
+    ///
+    /// JSON response from the API
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use payabli_api::prelude::*;
+    ///
+    /// #[tokio::main]
+    /// async fn main() {
+    ///     let config = ClientConfig {
+    ///         ..Default::default()
+    ///     };
+    ///     let client = ApiClient::new(config).expect("Failed to build client");
+    ///     client
+    ///         .payment_link
+    ///         .add_pay_link_from_bills(
+    ///             &AddPayLinkFromBillsRequest {
+    ///                 entry_point: Entry("8cfec329267".to_string()),
+    ///                 bill_ids: vec![Some(54323), Some(54324)],
+    ///                 mail_2: Some("jo@example.com".to_string()),
+    ///                 body: PaymentPageRequestBodyOut {
+    ///                     contact_us: Some(ContactElement {
+    ///                         email_label: Some("Email".to_string()),
+    ///                         enabled: Some(Enabled(true)),
+    ///                         header: Some("Contact Us".to_string()),
+    ///                         order: Some(Order(0)),
+    ///                         payment_icons: Some(true),
+    ///                         phone_label: Some("Phone".to_string()),
+    ///                         ..Default::default()
+    ///                     }),
+    ///                     logo: Some(Element {
+    ///                         enabled: Some(Enabled(true)),
+    ///                         order: Some(Order(0)),
+    ///                         ..Default::default()
+    ///                     }),
+    ///                     message_before_paying: Some(LabelElement {
+    ///                         enabled: Some(Enabled(true)),
+    ///                         label: Some("Please review your payment details".to_string()),
+    ///                         order: Some(Order(0)),
+    ///                         ..Default::default()
+    ///                     }),
+    ///                     notes: Some(NoteElement {
+    ///                         enabled: Some(Enabled(true)),
+    ///                         header: Some("Additional Notes".to_string()),
+    ///                         order: Some(Order(0)),
+    ///                         placeholder: Some("Enter any additional notes here".to_string()),
+    ///                         value: Some("".to_string()),
+    ///                         ..Default::default()
+    ///                     }),
+    ///                     page: Some(PageElement {
+    ///                         description: Some("Get paid securely".to_string()),
+    ///                         enabled: Some(Enabled(true)),
+    ///                         header: Some("Payment Page".to_string()),
+    ///                         order: Some(Order(0)),
+    ///                         ..Default::default()
+    ///                     }),
+    ///                     payment_button: Some(LabelElement {
+    ///                         enabled: Some(Enabled(true)),
+    ///                         label: Some("Pay Now".to_string()),
+    ///                         order: Some(Order(0)),
+    ///                         ..Default::default()
+    ///                     }),
+    ///                     payment_methods: Some(MethodElementOut {
+    ///                         all_methods_checked: Some(true),
+    ///                         allow_multiple_methods: Some(true),
+    ///                         default_method: Some("vcard".to_string()),
+    ///                         enabled: Some(true),
+    ///                         header: Some("Payment Methods".to_string()),
+    ///                         methods: Some(MethodsListOut {
+    ///                             ach: Some(true),
+    ///                             check: Some(true),
+    ///                             vcard: Some(true),
+    ///                             ..Default::default()
+    ///                         }),
+    ///                         order: Some(0),
+    ///                         show_preview_virtual_card: Some(true),
+    ///                         ..Default::default()
+    ///                     }),
+    ///                     review: Some(HeaderElement {
+    ///                         enabled: Some(Enabled(true)),
+    ///                         header: Some("Review Payment".to_string()),
+    ///                         order: Some(Order(0)),
+    ///                         ..Default::default()
+    ///                     }),
+    ///                     settings: Some(PagelinkSetting {
+    ///                         color: Some("#000000".to_string()),
+    ///                         language: Some("en".to_string()),
+    ///                         ..Default::default()
+    ///                     }),
+    ///                     ..Default::default()
+    ///                 },
+    ///                 amount_fixed: None,
+    ///                 expiration_date: None,
+    ///             },
+    ///             None,
+    ///         )
+    ///         .await;
+    /// }
+    /// ```
+    pub async fn add_pay_link_from_bills(
+        &self,
+        request: &AddPayLinkFromBillsRequest,
+        options: Option<RequestOptions>,
+    ) -> Result<PayabliApiResponsePaymentLinks, ApiError> {
+        let endpoint_auth_headers = self
+            .http_client
+            .resolve_endpoint_auth_headers(
+                &options,
+                &[&["BearerAuth"] as &[&str], &["APIKeyAuth"] as &[&str]],
+            )
+            .await?;
+        let options = {
+            let mut o = options.unwrap_or_default();
+            for (header_key, header_value) in endpoint_auth_headers {
+                o.additional_headers.insert(header_key, header_value);
+            }
+            Some(o)
+        };
+        self.http_client
+            .execute_request(
+                Method::POST,
+                "PaymentLink/bill/multiple",
+                Some(serde_json::to_value(&request.body).map_err(ApiError::Serialization)?),
+                QueryBuilder::new()
+                    .serialize("entryPoint", Some(request.entry_point.clone()))
+                    .int_array("billIds", request.bill_ids.clone())
+                    .string("mail2", request.mail_2.clone())
+                    .bool("amountFixed", request.amount_fixed.clone())
+                    .string("expirationDate", request.expiration_date.clone())
+                    .build(),
+                options,
+            )
+            .await
+    }
+
+    /// Partially updates one or more of a Pay Out payment link's content, expiration date, or status. Use this to modify the payment page configuration, extend or change the expiration, or cancel a link.
+    ///
+    /// A link can only move between statuses as follows:
+    ///
+    /// - `Active` can change to `Expired`, `Canceled`, or `Deleted`.
+    /// - `Expired` can change to `Active`, by sending a new `expirationDate`, or to `Deleted`.
+    /// - `Canceled` can only change to `Deleted`. Canceling is permanent, and the link stays tied to its bill.
+    /// - `Deleted` is final. Deleting removes the link from its bill, if the bill is still active or approved, the same as `DELETE /PaymentLink/{payLinkId}`.
+    ///
+    /// Sending a new `expirationDate` for an expired link reactivates it to `Active`, so you don't need to send `status`. Reactivation fails if the bill already has another active payment link.
     ///
     /// # Arguments
     ///
@@ -942,8 +1178,7 @@ impl PaymentLinkClient {
     ///         .patch_out_payment_link(
     ///             &"2325-XXXXXXX-90b1-4598-b6c7-44cdcbf495d7-1234".to_string(),
     ///             &PatchOutPaymentLinkRequest {
-    ///                 expiration_date: Some("2026-06-01T00:00:00Z".to_string()),
-    ///                 status: Some(PaymentLinkStatus::Active),
+    ///                 expiration_date: Some("2027-06-01".to_string()),
     ///                 ..Default::default()
     ///             },
     ///             None,

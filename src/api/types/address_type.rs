@@ -1,6 +1,7 @@
 pub use crate::prelude::*;
 
-/// The role an address plays for a business.
+/// The role of an address. A business's legal address has the type
+/// `legal`. A location's own addresses use the other types.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum AddressType {

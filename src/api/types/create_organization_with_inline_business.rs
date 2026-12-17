@@ -5,7 +5,7 @@ pub use crate::prelude::*;
 pub struct CreateOrganizationWithInlineBusiness {
     #[serde(flatten)]
     pub organization_writable_fields_fields: OrganizationWritableFields,
-    /// The business to create inline for the organization. An organization isn't underwritten, so the business needs only the fields that creating a business requires. Include basic details such as `addressDetails`, `emails`, and `phone` when you have them.
+    /// The business to create inline for the organization. An organization isn't underwritten, so the business needs only the fields that creating a business requires. Include basic details such as `legalAddress`, `emails`, and `phone` when you have them.
     #[serde(default)]
     pub business: CreateBusinessRequest,
 }

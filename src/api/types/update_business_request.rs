@@ -65,13 +65,13 @@ pub struct UpdateBusinessRequest {
     #[serde(rename = "operatingSeasons")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub operating_seasons: Option<Vec<UpdateBusinessRequestOperatingSeasonsItem>>,
-    /// A non-empty `addressDetails` is rejected on update. Manage a business's
-    /// addresses through the `/v2/businesses/{businessReference}/addresses`
-    /// endpoints instead. An omitted field or an empty array is accepted as
-    /// "no address change requested."
-    #[serde(rename = "addressDetails")]
+    /// Changes to the business's legal address. Send only the parts you
+    /// want to change, and Payabli merges them over the stored legal
+    /// address. A request that sends `addressDetails` returns `400`. An
+    /// explicit `"addressDetails": null` is accepted.
+    #[serde(rename = "legalAddress")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub address_details: Option<Vec<BusinessAddress>>,
+    pub legal_address: Option<LegalAddressUpdate>,
     /// The bank accounts and cards attached to the business.
     #[serde(rename = "paymentMethods")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -146,7 +146,7 @@ pub struct UpdateBusinessRequestBuilder {
     phone: Option<Vec<String>>,
     emails: Option<Vec<String>>,
     operating_seasons: Option<Vec<UpdateBusinessRequestOperatingSeasonsItem>>,
-    address_details: Option<Vec<BusinessAddress>>,
+    legal_address: Option<LegalAddressUpdate>,
     payment_methods: Option<Vec<BusinessPaymentMethod>>,
     custom_data: Option<HashMap<String, serde_json::Value>>,
     is_foreign_owned: Option<bool>,
@@ -242,8 +242,8 @@ impl UpdateBusinessRequestBuilder {
         self
     }
 
-    pub fn address_details(mut self, value: Vec<BusinessAddress>) -> Self {
-        self.address_details = Some(value);
+    pub fn legal_address(mut self, value: LegalAddressUpdate) -> Self {
+        self.legal_address = Some(value);
         self
     }
 
@@ -311,7 +311,7 @@ impl UpdateBusinessRequestBuilder {
             phone: self.phone,
             emails: self.emails,
             operating_seasons: self.operating_seasons,
-            address_details: self.address_details,
+            legal_address: self.legal_address,
             payment_methods: self.payment_methods,
             custom_data: self.custom_data,
             is_foreign_owned: self.is_foreign_owned,

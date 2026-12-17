@@ -338,6 +338,7 @@ impl VendorClient {
     ///                     ..Default::default()
     ///                 }),
     ///                 fallback_method: Some("check".to_string()),
+    ///                 overwrite_existing_data: None,
     ///                 schedule_call_if_needed: None,
     ///                 bill_id: None,
     ///             },

@@ -1,10 +1,11 @@
 pub use crate::prelude::*;
 
+/// Changes to the business's legal address. Send only the parts you want
+/// to change. Payabli merges them over the stored legal address. A part
+/// you send can't be blank. A new legal address also becomes the address
+/// of each location that doesn't have its own `physical` address.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq, Hash)]
-pub struct UpdateBusinessAddressRequest {
-    /// The address role.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub r#type: Option<AddressType>,
+pub struct LegalAddressUpdate {
     /// The physical use of the address.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub location: Option<BusinessAddressLocation>,
@@ -28,7 +29,7 @@ pub struct UpdateBusinessAddressRequest {
     #[serde(rename = "postalCode")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub postal_code: Option<String>,
-    /// The two-character ISO country code.
+    /// The two-character ISO country code, such as `US`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub country: Option<String>,
     /// The floor, if applicable.
@@ -40,16 +41,15 @@ pub struct UpdateBusinessAddressRequest {
     pub suite_apart_number: Option<String>,
 }
 
-impl UpdateBusinessAddressRequest {
-    pub fn builder() -> UpdateBusinessAddressRequestBuilder {
-        <UpdateBusinessAddressRequestBuilder as Default>::default()
+impl LegalAddressUpdate {
+    pub fn builder() -> LegalAddressUpdateBuilder {
+        <LegalAddressUpdateBuilder as Default>::default()
     }
 }
 
 #[derive(Clone, PartialEq, Default, Debug)]
 #[non_exhaustive]
-pub struct UpdateBusinessAddressRequestBuilder {
-    r#type: Option<AddressType>,
+pub struct LegalAddressUpdateBuilder {
     location: Option<BusinessAddressLocation>,
     address_line_1: Option<String>,
     address_line_2: Option<String>,
@@ -61,12 +61,7 @@ pub struct UpdateBusinessAddressRequestBuilder {
     suite_apart_number: Option<String>,
 }
 
-impl UpdateBusinessAddressRequestBuilder {
-    pub fn r#type(mut self, value: AddressType) -> Self {
-        self.r#type = Some(value);
-        self
-    }
-
+impl LegalAddressUpdateBuilder {
     pub fn location(mut self, value: BusinessAddressLocation) -> Self {
         self.location = Some(value);
         self
@@ -112,10 +107,9 @@ impl UpdateBusinessAddressRequestBuilder {
         self
     }
 
-    /// Consumes the builder and constructs a [`UpdateBusinessAddressRequest`].
-    pub fn build(self) -> Result<UpdateBusinessAddressRequest, BuildError> {
-        Ok(UpdateBusinessAddressRequest {
-            r#type: self.r#type,
+    /// Consumes the builder and constructs a [`LegalAddressUpdate`].
+    pub fn build(self) -> Result<LegalAddressUpdate, BuildError> {
+        Ok(LegalAddressUpdate {
             location: self.location,
             address_line_1: self.address_line_1,
             address_line_2: self.address_line_2,

@@ -17,6 +17,10 @@ pub struct AuthorizeOutRequest {
     #[serde(rename = "sameDayACH")]
     #[serde(skip)]
     pub same_day_ach: Option<bool>,
+    /// When `true`, Payabli sets the vendor's preferred payment method (`PaymentMethod`) to the method used in this payout. It doesn't change the vendor's default stored method.
+    #[serde(rename = "updateVendorPaymentMethod")]
+    #[serde(skip)]
+    pub update_vendor_payment_method: Option<bool>,
     #[serde(default)]
     pub body: AuthorizePayoutBody,
 }
@@ -33,6 +37,7 @@ pub struct AuthorizeOutRequestBuilder {
     allow_duplicated_bills: Option<bool>,
     do_not_create_bills: Option<bool>,
     same_day_ach: Option<bool>,
+    update_vendor_payment_method: Option<bool>,
     body: Option<AuthorizePayoutBody>,
 }
 
@@ -52,6 +57,11 @@ impl AuthorizeOutRequestBuilder {
         self
     }
 
+    pub fn update_vendor_payment_method(mut self, value: bool) -> Self {
+        self.update_vendor_payment_method = Some(value);
+        self
+    }
+
     pub fn body(mut self, value: AuthorizePayoutBody) -> Self {
         self.body = Some(value);
         self
@@ -65,6 +75,7 @@ impl AuthorizeOutRequestBuilder {
             allow_duplicated_bills: self.allow_duplicated_bills,
             do_not_create_bills: self.do_not_create_bills,
             same_day_ach: self.same_day_ach,
+            update_vendor_payment_method: self.update_vendor_payment_method,
             body: self.body.ok_or_else(|| BuildError::missing_field("body"))?,
         })
     }

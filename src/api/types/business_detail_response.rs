@@ -66,10 +66,10 @@ pub struct BusinessDetailResponse {
     #[serde(rename = "operatingSeasons")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub operating_seasons: Option<Vec<BusinessDetailResponseOperatingSeasonsItem>>,
-    /// The business's addresses.
-    #[serde(rename = "addressDetails")]
+    /// The business's legal address. `null` when the business doesn't have one.
+    #[serde(rename = "legalAddress")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub address_details: Option<Vec<BusinessAddress>>,
+    pub legal_address: Option<BusinessAddressResponse>,
     /// The bank accounts and cards attached to the business.
     #[serde(rename = "paymentMethods")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -181,7 +181,7 @@ pub struct BusinessDetailResponseBuilder {
     phone: Option<Vec<String>>,
     emails: Option<Vec<String>>,
     operating_seasons: Option<Vec<BusinessDetailResponseOperatingSeasonsItem>>,
-    address_details: Option<Vec<BusinessAddress>>,
+    legal_address: Option<BusinessAddressResponse>,
     payment_methods: Option<Vec<BusinessPaymentMethod>>,
     custom_data: Option<HashMap<String, serde_json::Value>>,
     is_foreign_owned: Option<bool>,
@@ -289,8 +289,8 @@ impl BusinessDetailResponseBuilder {
         self
     }
 
-    pub fn address_details(mut self, value: Vec<BusinessAddress>) -> Self {
-        self.address_details = Some(value);
+    pub fn legal_address(mut self, value: BusinessAddressResponse) -> Self {
+        self.legal_address = Some(value);
         self
     }
 
@@ -402,7 +402,7 @@ impl BusinessDetailResponseBuilder {
             phone: self.phone,
             emails: self.emails,
             operating_seasons: self.operating_seasons,
-            address_details: self.address_details,
+            legal_address: self.legal_address,
             payment_methods: self.payment_methods,
             custom_data: self.custom_data,
             is_foreign_owned: self.is_foreign_owned,

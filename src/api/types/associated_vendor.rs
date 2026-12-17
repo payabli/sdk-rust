@@ -64,6 +64,7 @@ pub struct AssociatedVendor {
     #[serde(rename = "BillingData")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub billing_data: Option<BillingDataResponse>,
+    /// The vendor's preferred payment method. It doesn't decide how a payout is sent, which comes from `paymentMethod.method` in the payout request. It's separate from the vendor's default stored method.
     #[serde(rename = "PaymentMethod")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub payment_method: Option<String>,

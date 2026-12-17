@@ -50,8 +50,9 @@ pub struct BillOutData {
     #[serde(rename = "dueDate")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub due_date: Option<NaiveDate>,
-    /// End date for scheduled bills. Applied only in `Mode` = 1. Accepted
-    /// formats: YYYY-MM-DD, MM/DD/YYYY.
+    /// End date for recurring bills. Applied only when `mode` is `1`. When
+    /// it's not sent, the end date is 20 years after the day the bill is
+    /// created. Accepted formats: YYYY-MM-DD, MM/DD/YYYY.
     #[serde(rename = "endDate")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end_date: Option<NaiveDate>,
@@ -61,7 +62,9 @@ pub struct BillOutData {
     #[serde(rename = "lotNumber")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lot_number: Option<String>,
-    /// Bill mode: value `0` for one-time bills, `1` for scheduled bills.
+    /// Bill mode: value `0` for one-time bills, `1` for recurring bills. A
+    /// recurring bill is paid by an autopay that Payabli creates with the
+    /// bill. See [Recurring bills](/guides/pay-out-autopays-overview#recurring-bills).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mode: Option<i64>,
     /// Net amount owed in bill. Required when adding a bill.

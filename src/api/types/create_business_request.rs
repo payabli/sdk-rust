@@ -66,10 +66,12 @@ pub struct CreateBusinessRequest {
     #[serde(rename = "operatingSeasons")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub operating_seasons: Option<Vec<CreateBusinessRequestOperatingSeasonsItem>>,
-    /// The business's addresses.
-    #[serde(rename = "addressDetails")]
+    /// The business's legal address. A request that sends `addressDetails`
+    /// instead returns `400`. An explicit `"addressDetails": null` is
+    /// accepted.
+    #[serde(rename = "legalAddress")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub address_details: Option<Vec<BusinessAddressCreate>>,
+    pub legal_address: Option<LegalAddress>,
     /// The bank accounts and cards attached to the business.
     #[serde(rename = "paymentMethods")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -140,7 +142,7 @@ pub struct CreateBusinessRequestBuilder {
     phone: Option<Vec<String>>,
     emails: Option<Vec<String>>,
     operating_seasons: Option<Vec<CreateBusinessRequestOperatingSeasonsItem>>,
-    address_details: Option<Vec<BusinessAddressCreate>>,
+    legal_address: Option<LegalAddress>,
     payment_methods: Option<Vec<BusinessPaymentMethod>>,
     custom_data: Option<HashMap<String, serde_json::Value>>,
     is_foreign_owned: Option<bool>,
@@ -238,8 +240,8 @@ impl CreateBusinessRequestBuilder {
         self
     }
 
-    pub fn address_details(mut self, value: Vec<BusinessAddressCreate>) -> Self {
-        self.address_details = Some(value);
+    pub fn legal_address(mut self, value: LegalAddress) -> Self {
+        self.legal_address = Some(value);
         self
     }
 
@@ -321,7 +323,7 @@ impl CreateBusinessRequestBuilder {
             phone: self.phone,
             emails: self.emails,
             operating_seasons: self.operating_seasons,
-            address_details: self.address_details,
+            legal_address: self.legal_address,
             payment_methods: self.payment_methods,
             custom_data: self.custom_data,
             is_foreign_owned: self.is_foreign_owned,

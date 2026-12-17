@@ -1,12 +1,20 @@
 pub use crate::prelude::*;
 
-/// An address associated with a business.
+/// One of a location's own addresses.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq, Hash)]
-pub struct BusinessAddress {
+pub struct PaypointAddressResponse {
+    /// The reference of the location's own address.
+    #[serde(rename = "paypointAddressReference")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paypoint_address_reference: Option<String>,
+    /// Not used on a location's own address. Always `null`.
+    #[serde(rename = "businessAddressReference")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub business_address_reference: Option<String>,
     /// The address role.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub r#type: Option<AddressType>,
-    /// The physical use of the address. Defaults to `other`.
+    pub r#type: Option<PaypointAddressType>,
+    /// The physical use of the address.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub location: Option<BusinessAddressLocation>,
     /// The first line of the street address.
@@ -41,16 +49,18 @@ pub struct BusinessAddress {
     pub suite_apart_number: Option<String>,
 }
 
-impl BusinessAddress {
-    pub fn builder() -> BusinessAddressBuilder {
-        <BusinessAddressBuilder as Default>::default()
+impl PaypointAddressResponse {
+    pub fn builder() -> PaypointAddressResponseBuilder {
+        <PaypointAddressResponseBuilder as Default>::default()
     }
 }
 
 #[derive(Clone, PartialEq, Default, Debug)]
 #[non_exhaustive]
-pub struct BusinessAddressBuilder {
-    r#type: Option<AddressType>,
+pub struct PaypointAddressResponseBuilder {
+    paypoint_address_reference: Option<String>,
+    business_address_reference: Option<String>,
+    r#type: Option<PaypointAddressType>,
     location: Option<BusinessAddressLocation>,
     address_line_1: Option<String>,
     address_line_2: Option<String>,
@@ -62,8 +72,18 @@ pub struct BusinessAddressBuilder {
     suite_apart_number: Option<String>,
 }
 
-impl BusinessAddressBuilder {
-    pub fn r#type(mut self, value: AddressType) -> Self {
+impl PaypointAddressResponseBuilder {
+    pub fn paypoint_address_reference(mut self, value: impl Into<String>) -> Self {
+        self.paypoint_address_reference = Some(value.into());
+        self
+    }
+
+    pub fn business_address_reference(mut self, value: impl Into<String>) -> Self {
+        self.business_address_reference = Some(value.into());
+        self
+    }
+
+    pub fn r#type(mut self, value: PaypointAddressType) -> Self {
         self.r#type = Some(value);
         self
     }
@@ -113,9 +133,11 @@ impl BusinessAddressBuilder {
         self
     }
 
-    /// Consumes the builder and constructs a [`BusinessAddress`].
-    pub fn build(self) -> Result<BusinessAddress, BuildError> {
-        Ok(BusinessAddress {
+    /// Consumes the builder and constructs a [`PaypointAddressResponse`].
+    pub fn build(self) -> Result<PaypointAddressResponse, BuildError> {
+        Ok(PaypointAddressResponse {
+            paypoint_address_reference: self.paypoint_address_reference,
+            business_address_reference: self.business_address_reference,
             r#type: self.r#type,
             location: self.location,
             address_line_1: self.address_line_1,

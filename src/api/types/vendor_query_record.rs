@@ -103,6 +103,7 @@ pub struct VendorQueryRecord {
     #[serde(rename = "CreatedDate")]
     #[serde(default)]
     pub created_date: CreatedAt,
+    /// Date and time the vendor record was last updated. This includes enrichment runs that write data to the vendor, which set `LastUpdated` to the same time as `EnrichedAt`. Enrichment runs with `applyEnrichmentData` set to `false` don't change it.
     #[serde(rename = "LastUpdated")]
     #[serde(default)]
     pub last_updated: LastModified,

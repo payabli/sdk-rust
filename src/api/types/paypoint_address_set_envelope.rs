@@ -1,8 +1,8 @@
 pub use crate::prelude::*;
 
-/// Standard boarding response envelope wrapping a business address.
+/// Standard boarding response envelope wrapping a location's addresses.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq, Hash)]
-pub struct BusinessAddressEnvelope {
+pub struct PaypointAddressSetEnvelope {
     /// Whether the request succeeded.
     #[serde(default)]
     pub success: bool,
@@ -13,27 +13,27 @@ pub struct BusinessAddressEnvelope {
     #[serde(rename = "traceId")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trace_id: Option<String>,
-    /// The business address.
+    /// The location's addresses.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub data: Option<BusinessAddressResponse>,
+    pub data: Option<PaypointAddressSetResponse>,
 }
 
-impl BusinessAddressEnvelope {
-    pub fn builder() -> BusinessAddressEnvelopeBuilder {
-        <BusinessAddressEnvelopeBuilder as Default>::default()
+impl PaypointAddressSetEnvelope {
+    pub fn builder() -> PaypointAddressSetEnvelopeBuilder {
+        <PaypointAddressSetEnvelopeBuilder as Default>::default()
     }
 }
 
 #[derive(Clone, PartialEq, Default, Debug)]
 #[non_exhaustive]
-pub struct BusinessAddressEnvelopeBuilder {
+pub struct PaypointAddressSetEnvelopeBuilder {
     success: Option<bool>,
     message: Option<String>,
     trace_id: Option<String>,
-    data: Option<BusinessAddressResponse>,
+    data: Option<PaypointAddressSetResponse>,
 }
 
-impl BusinessAddressEnvelopeBuilder {
+impl PaypointAddressSetEnvelopeBuilder {
     pub fn success(mut self, value: bool) -> Self {
         self.success = Some(value);
         self
@@ -49,16 +49,16 @@ impl BusinessAddressEnvelopeBuilder {
         self
     }
 
-    pub fn data(mut self, value: BusinessAddressResponse) -> Self {
+    pub fn data(mut self, value: PaypointAddressSetResponse) -> Self {
         self.data = Some(value);
         self
     }
 
-    /// Consumes the builder and constructs a [`BusinessAddressEnvelope`].
+    /// Consumes the builder and constructs a [`PaypointAddressSetEnvelope`].
     /// This method will fail if any of the following fields are not set:
-    /// - [`success`](BusinessAddressEnvelopeBuilder::success)
-    pub fn build(self) -> Result<BusinessAddressEnvelope, BuildError> {
-        Ok(BusinessAddressEnvelope {
+    /// - [`success`](PaypointAddressSetEnvelopeBuilder::success)
+    pub fn build(self) -> Result<PaypointAddressSetEnvelope, BuildError> {
+        Ok(PaypointAddressSetEnvelope {
             success: self
                 .success
                 .ok_or_else(|| BuildError::missing_field("success"))?,
